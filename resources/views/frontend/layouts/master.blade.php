@@ -4,13 +4,12 @@
 <head>
   <meta charset="utf-8">
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
-  <title>@yield('title', config('app.name', 'Laravel'))</title>
+  <title>@yield('title', config('app.name', 'Rabi Gorkhali'))</title>
   <meta content="@yield('description', 'Laravel CMS - Content Management System')" name="description">
   <meta content="" name="keywords">
 
   <!-- Favicons -->
-  <link href="{{ asset('theme/img/favicon.png') }}" rel="icon">
-  <link href="{{ asset('theme/img/apple-touch-icon.png') }}" rel="apple-touch-icon">
+  <link href="{{ asset('assets/img/rabigorkhaliphoto.png') }}" rel="icon">
 
   <!-- Fonts -->
   <link href="https://fonts.googleapis.com" rel="preconnect">

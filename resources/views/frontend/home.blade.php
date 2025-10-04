@@ -1,6 +1,6 @@
 @extends('frontend.layouts.master')
 
-@section('title', 'Home - ' . config('app.name'))
+@section('title', 'Rabi Gorkhali - ' . config('app.name'))
 @section('description', 'Laravel CMS - Content Management System with modern design and powerful features')
 
 @section('content')
