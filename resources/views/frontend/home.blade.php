@@ -42,8 +42,8 @@
           </div>
           <div class="col-lg-6">
             <ul>
-              <li><i class="bi bi-chevron-right"></i> <strong>Age:</strong> <span>30</span></li>
-              <li><i class="bi bi-chevron-right"></i> <strong>Degree:</strong> <span>MBA (Ongoing)</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Age:</strong> <span>31</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Degree:</strong> <span>D.Eng.IT, Bsc. IT, MBA</span></li>
               <li><i class="bi bi-chevron-right"></i> <strong>Email:</strong> <span>rabigorkhaly@gmail.com</span></li>
               <li><i class="bi bi-chevron-right"></i> <strong>Freelance:</strong> <span>Available</span></li>
             </ul>

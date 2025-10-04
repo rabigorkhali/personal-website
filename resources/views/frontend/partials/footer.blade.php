@@ -121,8 +121,7 @@
             document.write(new Date().getFullYear());
           </script>
         </span>
-        <a href="https://pixinvent.com" target="_blank" class="fw-medium text-white footer-link">Pixinvent,</a>
-        <span class="footer-text"> Made with ❤️ for a better web.</span>
+        
       </div>
       <div>
         <a href="https://github.com/pixinvent" class="footer-link me-3" target="_blank">

@@ -76,7 +76,7 @@
           <li class="nav-item">
             <a class="nav-link fw-medium" href="{{ route('frontend.home') }}#landingContact">Contact us</a>
           </li>
-          <li class="nav-item mega-dropdown">
+          {{-- <li class="nav-item mega-dropdown">
             <a
               href="javascript:void(0);"
               class="nav-link dropdown-toggle navbar-ex-14-mega-dropdown mega-dropdown fw-medium"
@@ -145,7 +145,7 @@
                 </div>
               </div>
             </div>
-          </li>
+          </li> --}}
         </ul>
         <div class="landing-menu-overlay d-lg-none"></div>
         <ul class="navbar-nav flex-row align-items-center ms-auto">
