@@ -1268,6 +1268,180 @@ section,
 }
 
 /*--------------------------------------------------------------
+# Projects Section
+--------------------------------------------------------------*/
+.projects .project-item {
+  background: var(--surface-color);
+  border-radius: 10px;
+  padding: 30px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  height: 100%;
+}
+
+.projects .project-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+.projects .project-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.projects .project-header h4 {
+  color: var(--heading-color);
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+  min-width: 200px;
+}
+
+.projects .project-location {
+  background: var(--accent-color);
+  color: var(--contrast-color);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.projects .project-status {
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.projects .project-status.completed {
+  background: #28a745;
+  color: white;
+}
+
+.projects .project-status.development {
+  background: #ffc107;
+  color: #212529;
+}
+
+.projects .project-status.monthly {
+  background: #17a2b8;
+  color: white;
+}
+
+.projects .project-details p {
+  margin-bottom: 10px;
+  color: var(--default-color);
+  line-height: 1.6;
+}
+
+.projects .project-details strong {
+  color: var(--heading-color);
+  font-weight: 600;
+}
+
+.projects .project-details a {
+  color: var(--accent-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.projects .project-details a:hover {
+  text-decoration: underline;
+}
+
+/*--------------------------------------------------------------
+# Languages Section
+--------------------------------------------------------------*/
+.languages .language-item {
+  background: var(--surface-color);
+  border-radius: 15px;
+  padding: 30px 20px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  height: 100%;
+}
+
+.languages .language-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+.languages .language-icon {
+  width: 60px;
+  height: 60px;
+  background: var(--accent-color);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+  color: var(--contrast-color);
+  font-size: 1.5rem;
+}
+
+.languages .language-item h4 {
+  color: var(--heading-color);
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-bottom: 15px;
+}
+
+.languages .language-rating {
+  margin-bottom: 10px;
+}
+
+.languages .language-rating .star {
+  color: #ffc107;
+  font-size: 1.2rem;
+  margin: 0 2px;
+}
+
+.languages .language-rating .star.empty {
+  color: #e9ecef;
+}
+
+.languages .language-level {
+  color: var(--accent-color);
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 15px;
+}
+
+.languages .language-description {
+  color: var(--default-color);
+  line-height: 1.6;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.languages .language-advantage {
+  background: var(--surface-color);
+  border-radius: 15px;
+  padding: 40px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+  margin-top: 30px;
+}
+
+.languages .language-advantage h4 {
+  color: var(--heading-color);
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+
+.languages .language-advantage p {
+  color: var(--default-color);
+  line-height: 1.8;
+  margin: 0;
+  font-size: 1rem;
+}
+
+/*--------------------------------------------------------------
 # Starter Section Section
 --------------------------------------------------------------*/
 .starter-section {

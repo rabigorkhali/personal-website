@@ -10,6 +10,9 @@ use App\Models\Event;
 use App\Models\Partner;
 use App\Models\Slider;
 use App\Models\NewsletterSubscription;
+use App\Models\ContactUs;
+use App\Mail\ContactFormMail;
+use Illuminate\Support\Facades\Mail;
 
 class FrontendController extends Controller
 {
@@ -172,15 +175,55 @@ class FrontendController extends Controller
      */
     public function submitContact(Request $request)
     {
-        $request->validate([
+        // Basic validation rules
+        $validationRules = [
             'name' => 'required|string|max:255',
             'email' => 'required|email',
             'subject' => 'required|string|max:255',
-            'message' => 'required|string'
-        ]);
+            'message' => 'required|string',
+        ];
 
-        // Here you would typically send an email or save to database
-        // For now, we'll just redirect back with success message
+        // Add reCAPTCHA validation only if configured
+        $recaptchaSecret = config('services.recaptcha.secret_key');
+        if (!empty($recaptchaSecret)) {
+            $validationRules['g-recaptcha-response'] = 'required';
+        }
+
+        $request->validate($validationRules);
+
+        // Verify reCAPTCHA only if configured
+        if (!empty($recaptchaSecret)) {
+            $recaptchaResponse = $request->input('g-recaptcha-response');
+            
+            if (empty($recaptchaResponse)) {
+                return redirect()->back()->with('error', 'Please complete the reCAPTCHA verification.');
+            }
+            
+            $verifyResponse = file_get_contents('https://www.google.com/recaptcha/api/siteverify?secret=' . $recaptchaSecret . '&response=' . $recaptchaResponse);
+            $responseData = json_decode($verifyResponse);
+            
+            if (!$responseData->success) {
+                return redirect()->back()->with('error', 'reCAPTCHA verification failed. Please try again.');
+            }
+        }
+
+        // Save to database
+        $contactData = [
+            'name' => $request->name,
+            'email' => $request->email,
+            'subject' => $request->subject,
+            'message' => $request->message,
+        ];
+
+        ContactUs::create($contactData);
+
+        // Send email notification
+        try {
+            Mail::to('rabigorkhaly@gmail.com')->send(new ContactFormMail($contactData));
+        } catch (\Exception $e) {
+            // Log the error but don't fail the form submission
+            \Log::error('Failed to send contact form email: ' . $e->getMessage());
+        }
         
         return redirect()->back()->with('success', 'Thank you for your message. We will get back to you soon!');
     }

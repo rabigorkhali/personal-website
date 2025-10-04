@@ -36,21 +36,20 @@
     <i class="header-toggle d-xl-none bi bi-list"></i>
 
     <div class="profile-img">
-      <img src="{{ asset('theme/img/my-profile-img.jpg') }}" alt="" class="img-fluid rounded-circle">
+      <img src="{{ asset('assets/img/rabigorkhaliphoto.jpeg') }}" alt="" class="img-fluid rounded-circle">
     </div>
 
     <a href="{{ route('frontend.home') }}" class="logo d-flex align-items-center justify-content-center">
       <!-- Uncomment the line below if you also wish to use an image logo -->
-      <!-- <img src="{{ asset('theme/img/logo.png') }}" alt=""> -->
-      <h1 class="sitename">Alex Smith</h1>
+      <!-- <img src="{{ asset('tassets/img/rabigorkhaliphoto.jpeg') }}" alt=""> -->
+      <h1 class="sitename">Rabi Gorkhali</h1>
     </a>
 
     <div class="social-links text-center">
-      <a href="#" class="twitter"><i class="bi bi-twitter-x"></i></a>
-      <a href="#" class="facebook"><i class="bi bi-facebook"></i></a>
-      <a href="#" class="instagram"><i class="bi bi-instagram"></i></a>
-      <a href="#" class="google-plus"><i class="bi bi-skype"></i></a>
-      <a href="#" class="linkedin"><i class="bi bi-linkedin"></i></a>
+      <a href="https://x.com/RabiGorkhali" class="twitter"><i class="bi bi-twitter-x"></i></a>
+      <a href="https://www.facebook.com/hiRabiGorkhali" class="facebook"><i class="bi bi-facebook"></i></a>
+      <a href="https://www.instagram.com/rabi_gorkhali/" class="instagram"><i class="bi bi-instagram"></i></a>
+      <a href="https://www.linkedin.com/in/rabi-gorkhali-b47598132/" class="linkedin"><i class="bi bi-linkedin"></i></a>
     </div>
 
     <nav id="navmenu" class="navmenu">
@@ -58,8 +57,7 @@
         <li><a href="#hero" class="active"><i class="bi bi-house navicon"></i>Home</a></li>
         <li><a href="#about"><i class="bi bi-person navicon"></i> About</a></li>
         <li><a href="#resume"><i class="bi bi-file-earmark-text navicon"></i> Resume</a></li>
-        <li><a href="#portfolio"><i class="bi bi-images navicon"></i> Portfolio</a></li>
-        <li><a href="#services"><i class="bi bi-hdd-stack navicon"></i> Services</a></li>
+        <li><a href="#projects"><i class="bi bi-images navicon"></i> Portfolio</a></li>
         <li class="dropdown"><a href="#"><i class="bi bi-menu-button navicon"></i> <span>Dropdown</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
           <ul>
             <li><a href="#">Dropdown 1</a></li>
@@ -122,6 +120,11 @@
 
   <!-- Main JS File -->
   <script src="{{ asset('theme/js/main.js') }}"></script>
+
+  <!-- Google reCAPTCHA -->
+  @if(config('services.recaptcha.site_key'))
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  @endif
 
   @yield('scripts')
 </body>

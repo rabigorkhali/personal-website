@@ -17,10 +17,9 @@ class ContactUs extends Model
      * @var array
      */
     protected $fillable = [
-        'first_name',
-        'last_name',
-        'mobile_number',
+        'name',
         'email',
+        'subject',
         'message',
     ];
 }

@@ -13,11 +13,10 @@ return new class extends Migration
     {
         Schema::create('contact_us', function (Blueprint $table) {
             $table->id();
-            $table->string('first_name');
-            $table->string('last_name');
-            $table->string('mobile_number');
+            $table->string('name');
             $table->string('email');
-            $table->string('message');
+            $table->string('subject');
+            $table->text('message');
             $table->timestamps();
         });
     }
