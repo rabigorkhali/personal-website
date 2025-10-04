@@ -24,6 +24,7 @@ use App\Http\Controllers\System\SliderController;
 use App\Http\Controllers\System\NewsletterSubscriptionController;
 use App\Http\Controllers\System\EmailController;
 use App\Http\Controllers\System\SmsController;
+use App\Http\Controllers\FrontendController;
 
 //Route::get('/', function () {
 //    return view('index');
@@ -39,13 +40,27 @@ Route::post('password/email', [App\Http\Controllers\Auth\ForgotPasswordControlle
 Route::get('password/reset/{token}', [App\Http\Controllers\Auth\ResetPasswordController::class, 'showResetForm'])->name('password.reset');
 Route::post('password/reset', [App\Http\Controllers\Auth\ResetPasswordController::class, 'reset'])->name('password.update');
 /*FRONTEND ROUTE*/
+// New frontend routes with theme integration
+Route::get('/', [FrontendController::class, 'index'])->name('frontend.home');
+Route::get('/pricing', [FrontendController::class, 'pricing'])->name('frontend.pricing');
+Route::get('/help-center', [FrontendController::class, 'helpCenter'])->name('frontend.help-center');
+Route::get('/help-center/{slug}', [FrontendController::class, 'helpCenterArticle'])->name('frontend.help-center.article');
+Route::post('/newsletter/subscribe', [FrontendController::class, 'subscribeNewsletter'])->name('frontend.newsletter.subscribe');
+Route::get('/posts', [FrontendController::class, 'posts'])->name('frontend.posts');
+Route::get('/posts/{slug}', [FrontendController::class, 'showPost'])->name('frontend.post.show');
+Route::get('/events', [FrontendController::class, 'events'])->name('frontend.events');
+Route::get('/events/{slug}', [FrontendController::class, 'showEvent'])->name('frontend.event.show');
+Route::get('/team', [FrontendController::class, 'team'])->name('frontend.team');
+Route::get('/contact', [FrontendController::class, 'contact'])->name('frontend.contact');
+Route::post('/contact', [FrontendController::class, 'submitContact'])->name('frontend.contact.submit');
+
+// Legacy frontend routes (keeping for backward compatibility)
 if (\Illuminate\Support\Facades\Schema::hasTable('pages')) {
     $pages = \App\Models\Page::where('status', 1)->get();
     foreach ($pages as $page) {
         Route::get('/' . $page->slug, [IndexController::class, 'pageDirectUrl'])->name('page' . $page->slug);
     }
 }
-Route::get('/', [IndexController::class, 'index'])->name('index');
 /*FRONTEND ROUTE*/
 Route::prefix(getSystemPrefix())->middleware(['auth', 'permission.routes', 'log'])->group(function () {
     Route::get('/generate-sitemap', [HomeController::class, 'generateSitemap'])->name('generateSitemap');
