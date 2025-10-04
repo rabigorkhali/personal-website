@@ -29,7 +29,7 @@
       <div class="col-lg-8 content">
         <h2>Senior Backend &amp; GIS Developer</h2>
         <p class="fst-italic py-3">
-          (7+ Years of Experience) - Passionate about technology and social service, dedicated to creating solutions that make a positive impact on the world.
+          (8+ Years of Experience) - Passionate about technology and social service, dedicated to creating solutions that make a positive impact on the world.
         </p>
         <div class="row">
           <div class="col-lg-6">
