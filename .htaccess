@@ -1,0 +1,14 @@
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    
+    # Redirect to public directory
+    RewriteCond %{REQUEST_URI} !^/rabi-laravel-cms/public/
+    RewriteRule ^(.*)$ /rabi-laravel-cms/public/$1 [L,QSA]
+</IfModule>
