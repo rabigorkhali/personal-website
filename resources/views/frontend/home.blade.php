@@ -166,9 +166,9 @@
       <div class="col-lg-6" data-aos="fade-up" data-aos-delay="200">
         <h3 class="resume-title">Professional Experience</h3>
         <div class="resume-item">
-          <h4>Sr. Laravel Developer</h4>
+          <h4>Laravel Developer/Web technology Manager</h4>
           <h5>2023 - Present</h5>
-          <p><em>SermonView, USA (Remote-Part-time)</em></p>
+          <p><em>SermonView, USA (Remote)</em></p>
           <ul>
             <li>Develop and maintain Laravel-based applications for church management</li>
             <li>Work on WordPress plugins and custom solutions</li>
