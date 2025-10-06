@@ -64,7 +64,7 @@
   <!-- Section Title -->
   <div class="container section-title" data-aos="fade-up">
     <h2>Skills & Expertise</h2>
-    <p>Technical skills and expertise gained through 7+ years of professional experience</p>
+    <p>Technical skills and expertise gained through 8+ years of professional experience</p>
   </div><!-- End Section Title -->
 
   <div class="container" data-aos="fade-up" data-aos-delay="100">
@@ -123,7 +123,7 @@
   <!-- Section Title -->
   <div class="container section-title" data-aos="fade-up">
     <h2>Resume</h2>
-    <p>Professional experience and educational background spanning over 7 years in software development and GIS technologies</p>
+    <p>Professional experience and educational background spanning over 8 years in software development and GIS technologies</p>
   </div><!-- End Section Title -->
 
   <div class="container">
