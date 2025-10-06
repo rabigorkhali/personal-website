@@ -42,16 +42,6 @@ Route::post('password/reset', [App\Http\Controllers\Auth\ResetPasswordController
 /*FRONTEND ROUTE*/
 // New frontend routes with theme integration
 Route::get('/', [FrontendController::class, 'index'])->name('frontend.home');
-Route::get('/pricing', [FrontendController::class, 'pricing'])->name('frontend.pricing');
-Route::get('/help-center', [FrontendController::class, 'helpCenter'])->name('frontend.help-center');
-Route::get('/help-center/{slug}', [FrontendController::class, 'helpCenterArticle'])->name('frontend.help-center.article');
-Route::post('/newsletter/subscribe', [FrontendController::class, 'subscribeNewsletter'])->name('frontend.newsletter.subscribe');
-Route::get('/posts', [FrontendController::class, 'posts'])->name('frontend.posts');
-Route::get('/posts/{slug}', [FrontendController::class, 'showPost'])->name('frontend.post.show');
-Route::get('/events', [FrontendController::class, 'events'])->name('frontend.events');
-Route::get('/events/{slug}', [FrontendController::class, 'showEvent'])->name('frontend.event.show');
-Route::get('/team', [FrontendController::class, 'team'])->name('frontend.team');
-Route::get('/contact', [FrontendController::class, 'contact'])->name('frontend.contact');
 Route::post('/contact', [FrontendController::class, 'submitContact'])->name('frontend.contact.submit');
 
 // Legacy frontend routes (keeping for backward compatibility)
