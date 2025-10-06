@@ -1,2 +1,36 @@
 User-agent: *
-Disallow:
+Allow: /
+
+# Sitemaps
+Sitemap: {{ config('seo.site.url') }}/sitemap.xml
+Sitemap: {{ config('seo.site.url') }}/sitemap_page.xml
+Sitemap: {{ config('seo.site.url') }}/sitemap_post.xml
+
+# Crawl-delay for respectful crawling
+Crawl-delay: 1
+
+# Disallow admin areas
+Disallow: /admin/
+Disallow: /admin
+Disallow: /login
+Disallow: /password/
+Disallow: /storage/
+Disallow: /vendor/
+Disallow: /bootstrap/cache/
+Disallow: /config/
+Disallow: /database/
+Disallow: /resources/
+Disallow: /tests/
+Disallow: /.env
+Disallow: /.git/
+Disallow: /node_modules/
+Disallow: /public/storage/
+Disallow: /public/uploads/
+
+# Allow important files
+Allow: /public/assets/
+Allow: /public/theme/
+Allow: /public/frontend/
+
+# Host declaration
+Host: {{ config('seo.site.url') }}

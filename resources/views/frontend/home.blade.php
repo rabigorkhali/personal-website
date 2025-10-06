@@ -1,14 +1,23 @@
 @extends('frontend.layouts.master')
 
-@section('title', 'Rabi Gorkhali - ' . config('app.name'))
-@section('description', 'Laravel CMS - Content Management System with modern design and powerful features')
+@php
+  $seoConfig = config('seo');
+  $title = 'Rabi Gorkhali - Senior Backend & GIS Developer | ' . $seoConfig['site']['name'];
+  $description = 'Senior Backend & GIS Developer with 8+ years of experience in Laravel, PHP, PostgreSQL, PostGIS, and PgRouting. Passionate about technology and social service, dedicated to creating solutions that make a positive impact on the world.';
+  $keywords = 'Rabi Gorkhali, Senior Backend Developer, GIS Developer, Laravel Expert, PHP Developer, PostGIS Developer, PgRouting, PostgreSQL, Nepal Developer, Bhaktapur Developer, Web Development, Geographic Information System, Spatial Analysis, GPS Tracking, Geospatial Solutions, Software Development, Database Design, API Development, Project Management';
+  $canonical = $seoConfig['site']['url'];
+  $image = $seoConfig['site']['url'] . $seoConfig['site']['logo'];
+@endphp
+
+@section('title', $title)
+@section('description', $description)
 
 @section('content')
 <!-- Hero Section -->
 <section id="hero" class="hero section dark-background">
-  <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="" data-aos="fade-in" class="">
+  <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" data-aos="fade-in" class="">
   <div class="container" data-aos="fade-up" data-aos-delay="100">
-    <h2>Rabi Gorkhali</h2>
+    <h1>Rabi Gorkhali</h1>
     <p>I'm <span class="typed" data-typed-items="Senior Backend Developer, GIS Developer, Laravel Expert, Full Stack Developer">Senior Backend Developer</span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span></p>
   </div>
 </section><!-- /Hero Section -->
@@ -24,7 +33,7 @@
   <div class="container" data-aos="fade-up" data-aos-delay="100">
     <div class="row gy-4 justify-content-center">
       <div class="col-lg-4">
-        <img src="{{ asset('assets/img/rabigorkhaliphoto.png') }}" class="img-fluid" alt="">
+        <img src="{{ asset('assets/img/rabigorkhaliphoto.png') }}" class="img-fluid" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Photo">
       </div>
       <div class="col-lg-8 content">
         <h2>Senior Backend &amp; GIS Developer</h2>
@@ -584,7 +593,7 @@
             </div>
           </div><!-- End Info Item -->
 
-          <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3533.4106808611004!2d85.43085777616514!3d27.67369917620187!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1b0057ddb109%3A0x426dc21489c15ae4!2sRestaurant%20Tusa!5e0!3m2!1sen!2snp!4v1759578809106!5m2!1sen!2snp" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>        </div>
+          <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3533.4106808611004!2d85.43085777616514!3d27.67369917620187!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1b0057ddb109%3A0x426dc21489c15ae4!2sRestaurant%20Tusa!5e0!3m2!1sen!2snp!4v1759578809106!5m2!1sen!2snp" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Rabi Gorkhali Location - Bhaktapur, Nepal"></iframe>        </div>
       </div>
 
       <div class="col-lg-7">

@@ -4,12 +4,69 @@
 <head>
   <meta charset="utf-8">
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
-  <title>@yield('title', config('app.name', 'Rabi Gorkhali'))</title>
-  <meta content="@yield('description', 'Laravel CMS - Content Management System')" name="description">
-  <meta content="" name="keywords">
-
+  
+  @php
+    $seoConfig = config('seo');
+    $metaTags = \App\Helper\SeoHelper::generateMetaTags(
+      $title ?? null,
+      $description ?? null,
+      $keywords ?? null,
+      $canonical ?? null,
+      $image ?? null
+    );
+  @endphp
+  
+  <!-- Primary Meta Tags -->
+  <title>{{ $metaTags['title'] }}</title>
+  <meta name="title" content="{{ $metaTags['title'] }}">
+  <meta name="description" content="{{ $metaTags['description'] }}">
+  <meta name="keywords" content="{{ $metaTags['keywords'] }}">
+  <meta name="author" content="{{ $metaTags['author'] }}">
+  <meta name="robots" content="{{ $metaTags['robots'] }}">
+  <meta name="language" content="{{ str_replace('_', '-', app()->getLocale()) }}">
+  <meta name="revisit-after" content="7 days">
+  <meta name="distribution" content="global">
+  <meta name="rating" content="general">
+  
+  <!-- Canonical URL -->
+  <link rel="canonical" href="{{ $metaTags['canonical'] }}">
+  
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="{{ $metaTags['og_type'] }}">
+  <meta property="og:url" content="{{ $metaTags['og_url'] }}">
+  <meta property="og:title" content="{{ $metaTags['og_title'] }}">
+  <meta property="og:description" content="{{ $metaTags['og_description'] }}">
+  <meta property="og:image" content="{{ $metaTags['og_image'] }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="{{ $metaTags['og_site_name'] }}">
+  <meta property="og:locale" content="{{ str_replace('_', '-', app()->getLocale()) }}">
+  
+  <!-- Twitter -->
+  <meta property="twitter:card" content="{{ $metaTags['twitter_card'] }}">
+  <meta property="twitter:url" content="{{ $metaTags['og_url'] }}">
+  <meta property="twitter:title" content="{{ $metaTags['twitter_title'] }}">
+  <meta property="twitter:description" content="{{ $metaTags['twitter_description'] }}">
+  <meta property="twitter:image" content="{{ $metaTags['twitter_image'] }}">
+  <meta property="twitter:site" content="{{ $metaTags['twitter_site'] }}">
+  <meta property="twitter:creator" content="{{ $metaTags['twitter_creator'] }}">
+  
+  <!-- Additional Meta Tags -->
+  <meta name="theme-color" content="#0c4a6e">
+  <meta name="msapplication-TileColor" content="#0c4a6e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="{{ $seoConfig['site']['name'] }}">
+  
   <!-- Favicons -->
   <link href="{{ asset('assets/img/rabigorkhaliphoto.png') }}" rel="icon">
+  <link href="{{ asset('assets/img/rabigorkhaliphoto.png') }}" rel="apple-touch-icon">
+  
+  <!-- Preconnect to external domains -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.google.com">
+  <link rel="preconnect" href="https://www.google-analytics.com">
 
   <!-- Fonts -->
   <link href="https://fonts.googleapis.com" rel="preconnect">
@@ -25,6 +82,56 @@
 
   <!-- Main CSS File -->
   <link href="{{ asset('theme/css/main.css') }}" rel="stylesheet">
+
+  <!-- JSON-LD Schema Markup -->
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generatePersonSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateOrganizationSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateWebsiteSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateProjectsSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateSkillsSchema() !!}
+  </script>
+
+  <!-- Additional Schema.org Types -->
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateProfessionalServiceSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateLocalBusinessSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateContactPointSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateSoftwareApplicationSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateCourseSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateJobPostingSchema() !!}
+  </script>
+  
+  <script type="application/ld+json">
+  {!! \App\Helper\SeoHelper::generateDefaultFaqSchema() !!}
+  </script>
 
   @yield('styles')
 </head>

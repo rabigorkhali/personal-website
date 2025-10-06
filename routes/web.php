@@ -25,6 +25,7 @@ use App\Http\Controllers\System\NewsletterSubscriptionController;
 use App\Http\Controllers\System\EmailController;
 use App\Http\Controllers\System\SmsController;
 use App\Http\Controllers\FrontendController;
+use App\Http\Controllers\SeoController;
 
 //Route::get('/', function () {
 //    return view('index');
@@ -43,6 +44,11 @@ Route::post('password/reset', [App\Http\Controllers\Auth\ResetPasswordController
 // New frontend routes with theme integration
 Route::get('/', [FrontendController::class, 'index'])->name('frontend.home');
 Route::post('/contact', [FrontendController::class, 'submitContact'])->name('frontend.contact.submit');
+
+// SEO Routes
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/schema/{type}', [SeoController::class, 'schema'])->name('seo.schema');
 
 // Legacy frontend routes (keeping for backward compatibility)
 if (\Illuminate\Support\Facades\Schema::hasTable('pages')) {
