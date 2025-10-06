@@ -81,6 +81,20 @@ Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
 Route::get('/schema/{type}', [SeoController::class, 'schema'])->name('seo.schema');
 ```
 
+### Available Schema Types:
+- `person` - Personal information schema
+- `organization` - Business organization schema
+- `website` - Website information schema
+- `projects` - Portfolio projects schema
+- `skills` - Technical skills schema
+- `professional-service` - Professional services schema
+- `local-business` - Local business schema
+- `contact-point` - Contact information schema
+- `software-application` - Software projects schema
+- `course` - Educational background schema
+- `job-posting` - Work experience schema
+- `faq` - Frequently asked questions schema
+
 ## 📊 Schema Markup Types
 
 ### 1. Person Schema
@@ -115,6 +129,50 @@ Route::get('/schema/{type}', [SeoController::class, 'schema'])->name('seo.schema
 - Technical skills
 - Proficiency levels
 - Skill categories
+
+### 6. ProfessionalService Schema
+- Professional services offered
+- Service types and descriptions
+- Service provider information
+- Geographic service area
+- Contact and availability details
+
+### 7. LocalBusiness Schema
+- Local business information
+- Operating hours and contact details
+- Geographic coordinates
+- Payment methods accepted
+- Service area coverage
+
+### 8. ContactPoint Schema
+- Detailed contact information
+- Available languages
+- Business hours
+- Contact methods and preferences
+
+### 9. SoftwareApplication Schema
+- Software projects and applications
+- Technical specifications
+- Programming languages used
+- Project URLs and descriptions
+
+### 10. Course Schema
+- Educational qualifications
+- Institution information
+- Course duration and level
+- Educational achievements
+
+### 11. JobPosting Schema
+- Work experience history
+- Job titles and descriptions
+- Company information
+- Employment duration and type
+
+### 12. FAQPage Schema
+- Frequently asked questions
+- Comprehensive answers
+- Common inquiries about services
+- Contact and availability information
 
 ## 🎨 Meta Tags Implementation
 
