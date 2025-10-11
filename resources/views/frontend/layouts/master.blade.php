@@ -134,6 +134,7 @@
   </script>
 
   @yield('styles')
+  @stack('styles')
 </head>
 
 <body class="index-page">
@@ -232,6 +233,7 @@
   @endif
 
   @yield('scripts')
+  @stack('scripts')
 </body>
 
 </html>
