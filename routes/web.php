@@ -44,6 +44,7 @@ Route::post('password/reset', [App\Http\Controllers\Auth\ResetPasswordController
 // New frontend routes with theme integration
 Route::get('/', [FrontendController::class, 'index'])->name('frontend.home');
 Route::post('/contact', [FrontendController::class, 'submitContact'])->name('frontend.contact.submit');
+Route::get('/games', [FrontendController::class, 'games'])->name('frontend.games');
 
 // SEO Routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
