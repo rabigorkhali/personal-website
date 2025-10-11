@@ -88,48 +88,132 @@ class SeoController extends Controller
         $xml = $this->generateSitemapXml($urls);
         
         return response($xml, 200)
-            ->header('Content-Type', 'application/xml');
+            ->header('Content-Type', 'application/xml')
+            ->header('Cache-Control', 'public, max-age=3600') // Cache for 1 hour
+            ->header('X-Robots-Tag', 'noindex'); // Don't index sitemap itself
     }
 
     /**
-     * Generate robots.txt
+     * Generate robots.txt with enhanced SEO directives
      */
     public function robots()
     {
         $seoConfig = config('seo');
+        $baseUrl = rtrim($seoConfig['site']['url'], '/');
         
-        $robots = "User-agent: *\n";
+        $robots = "# Robots.txt for {$seoConfig['site']['name']}\n";
+        $robots .= "# Generated: " . date('Y-m-d H:i:s') . "\n\n";
+        
+        // Global rules for all crawlers
+        $robots .= "User-agent: *\n";
         $robots .= "Allow: /\n\n";
+        
+        // Sitemaps (primary and additional)
         $robots .= "# Sitemaps\n";
-        $robots .= "Sitemap: {$seoConfig['site']['url']}/sitemap.xml\n\n";
+        $robots .= "Sitemap: {$baseUrl}/sitemap.xml\n";
+        
+        // Check for additional sitemap files
+        if (file_exists(public_path('sitemap_page.xml'))) {
+            $robots .= "Sitemap: {$baseUrl}/sitemap_page.xml\n";
+        }
+        if (file_exists(public_path('sitemap_post.xml'))) {
+            $robots .= "Sitemap: {$baseUrl}/sitemap_post.xml\n";
+        }
+        $robots .= "\n";
+        
+        // Crawl delay for respectful crawling
         $robots .= "# Crawl-delay for respectful crawling\n";
         $robots .= "Crawl-delay: 1\n\n";
-        $robots .= "# Disallow admin areas\n";
+        
+        // Disallow admin and backend areas
+        $robots .= "# Disallow admin and backend areas\n";
         $robots .= "Disallow: /admin/\n";
         $robots .= "Disallow: /admin\n";
         $robots .= "Disallow: /login\n";
+        $robots .= "Disallow: /register\n";
         $robots .= "Disallow: /password/\n";
+        $robots .= "Disallow: /logout\n\n";
+        
+        // Disallow system directories
+        $robots .= "# Disallow system directories\n";
         $robots .= "Disallow: /storage/\n";
         $robots .= "Disallow: /vendor/\n";
-        $robots .= "Disallow: /bootstrap/cache/\n";
+        $robots .= "Disallow: /bootstrap/\n";
         $robots .= "Disallow: /config/\n";
         $robots .= "Disallow: /database/\n";
         $robots .= "Disallow: /resources/\n";
         $robots .= "Disallow: /tests/\n";
+        $robots .= "Disallow: /node_modules/\n\n";
+        
+        // Disallow sensitive files
+        $robots .= "# Disallow sensitive files\n";
         $robots .= "Disallow: /.env\n";
         $robots .= "Disallow: /.git/\n";
-        $robots .= "Disallow: /node_modules/\n";
+        $robots .= "Disallow: /.gitignore\n";
+        $robots .= "Disallow: /composer.json\n";
+        $robots .= "Disallow: /composer.lock\n";
+        $robots .= "Disallow: /package.json\n";
+        $robots .= "Disallow: /package-lock.json\n";
+        $robots .= "Disallow: /phpunit.xml\n";
+        $robots .= "Disallow: /webpack.mix.js\n";
+        $robots .= "Disallow: /*.md$\n\n";
+        
+        // Disallow upload directories (if private)
+        $robots .= "# Upload directories\n";
         $robots .= "Disallow: /public/storage/\n";
         $robots .= "Disallow: /public/uploads/\n\n";
-        $robots .= "# Allow important files\n";
+        
+        // Allow important public directories
+        $robots .= "# Allow important public resources\n";
+        $robots .= "Allow: /public/assets/\n";
+        $robots .= "Allow: /public/theme/\n";
+        $robots .= "Allow: /public/frontend/\n";
+        $robots .= "Allow: /public/compiled/\n";
+        $robots .= "Allow: /*.css$\n";
+        $robots .= "Allow: /*.js$\n";
+        $robots .= "Allow: /*.jpg$\n";
+        $robots .= "Allow: /*.jpeg$\n";
+        $robots .= "Allow: /*.png$\n";
+        $robots .= "Allow: /*.gif$\n";
+        $robots .= "Allow: /*.svg$\n";
+        $robots .= "Allow: /*.webp$\n\n";
+        
+        // Specific rules for Google bots
+        $robots .= "# Google-specific rules\n";
+        $robots .= "User-agent: Googlebot\n";
+        $robots .= "Allow: /\n";
+        $robots .= "Crawl-delay: 0\n\n";
+        
+        $robots .= "User-agent: Googlebot-Image\n";
         $robots .= "Allow: /public/assets/\n";
         $robots .= "Allow: /public/theme/\n";
         $robots .= "Allow: /public/frontend/\n\n";
-        $robots .= "# Host declaration\n";
-        $robots .= "Host: {$seoConfig['site']['url']}\n";
+        
+        // Specific rules for Bing
+        $robots .= "# Bing-specific rules\n";
+        $robots .= "User-agent: Bingbot\n";
+        $robots .= "Allow: /\n";
+        $robots .= "Crawl-delay: 1\n\n";
+        
+        // Block bad bots (optional - uncomment if needed)
+        $robots .= "# Block known bad bots (uncomment if needed)\n";
+        $robots .= "# User-agent: AhrefsBot\n";
+        $robots .= "# Disallow: /\n\n";
+        $robots .= "# User-agent: SemrushBot\n";
+        $robots .= "# Disallow: /\n\n";
+        
+        // Host declaration (preferred domain)
+        $robots .= "# Preferred domain\n";
+        $robots .= "Host: {$baseUrl}\n\n";
+        
+        // Additional information
+        $robots .= "# For more information:\n";
+        $robots .= "# Contact: {$seoConfig['site']['contact_email']}\n";
+        $robots .= "# Website: {$baseUrl}\n";
         
         return response($robots, 200)
-            ->header('Content-Type', 'text/plain');
+            ->header('Content-Type', 'text/plain')
+            ->header('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
     }
 
     /**

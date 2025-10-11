@@ -358,96 +358,50 @@
 }
 </script>
 
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Person",
-  "@id": "{{ $seoConfig['site']['url'] }}#resume",
-  "name": "Rabi Gorkhali",
-  "hasOccupation": [
-    {
-      "@type": "Role",
-      "roleName": "Laravel Developer/Web Technology Manager",
-      "startDate": "2023",
-      "endDate": "{{ date('Y') }}",
-      "organizationName": "SermonView",
-      "location": {
-        "@type": "Place",
-        "name": "USA (Remote)"
-      },
-      "description": "Develop and maintain Laravel-based applications for church management, WordPress plugins, and SaaS platform development"
-    },
-    {
-      "@type": "Role",
-      "roleName": "Senior Backend (Laravel/Node) & GIS Developer",
-      "startDate": "2018",
-      "endDate": "2024",
-      "organizationName": "Ekbana Solution",
-      "location": {
-        "@type": "Place",
-        "name": "Patan, Nepal"
-      },
-      "description": "Developed complex GIS applications using PostGIS and PgRouting, built backend systems for GPS tracking and geospatial analysis"
-    },
-    {
-      "@type": "Role",
-      "roleName": "Full Stack Web Developer",
-      "startDate": "2016",
-      "endDate": "2018",
-      "organizationName": "Softwarise IT",
-      "location": {
-        "@type": "Place",
-        "name": "Bhaktapur, Nepal"
-      },
-      "description": "Developed web applications using PHP, Laravel, JavaScript and database design"
-    }
-  ]
-}
-</script>
 @endpush
 
 @section('content')
 <!-- Hero Section -->
-<section id="hero" class="hero section dark-background" itemscope itemtype="https://schema.org/Person">
-  <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" itemprop="image" data-aos="fade-in" class="">
+<section id="hero" class="hero section dark-background">
+  <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" data-aos="fade-in" class="">
   <div class="container" data-aos="fade-up" data-aos-delay="100">
-    <h1 itemprop="name">Rabi Gorkhali</h1>
-    <p>I'm <span class="typed" itemprop="jobTitle" data-typed-items="Senior Backend Developer, GIS Developer, Laravel Expert, Full Stack Developer">Senior Backend Developer</span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span></p>
+    <h1>Rabi Gorkhali</h1>
+    <p>I'm <span class="typed" data-typed-items="Senior Backend Developer, GIS Developer, Laravel Expert, Full Stack Developer">Senior Backend Developer</span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span></p>
   </div>
 </section><!-- /Hero Section -->
 
 <!-- About Section -->
-<section id="about" class="about section" itemscope itemtype="https://schema.org/Person">
+<section id="about" class="about section">
   <!-- Section Title -->
   <div class="container section-title" data-aos="fade-up">
     <h2>About</h2>
-    <p itemprop="description">I am an enthusiastic person intended to become a successful professional in the field of IT. I have equally given my life for social services as well as for Information Technology. My main goal is to work hand in hand for a better world via technology, social service or any other means.</p>
+    <p>I am an enthusiastic person intended to become a successful professional in the field of IT. I have equally given my life for social services as well as for Information Technology. My main goal is to work hand in hand for a better world via technology, social service or any other means.</p>
   </div><!-- End Section Title -->
 
   <div class="container" data-aos="fade-up" data-aos-delay="100">
     <div class="row gy-4 justify-content-center">
       <div class="col-lg-4">
-        <img src="{{ asset('assets/img/rabigorkhaliphoto.png') }}" class="img-fluid" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Photo" itemprop="image">
+        <img src="{{ asset('assets/img/rabigorkhaliphoto.png') }}" class="img-fluid" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Photo">
       </div>
       <div class="col-lg-8 content">
-        <h2 itemprop="jobTitle">Senior Backend &amp; GIS Developer</h2>
-        <p class="fst-italic py-3" itemprop="description">
+        <h2>Senior Backend &amp; GIS Developer</h2>
+        <p class="fst-italic py-3">
           (8+ Years of Experience) - Passionate about technology and social service, dedicated to creating solutions that make a positive impact on the world.
         </p>
         <div class="row">
           <div class="col-lg-6">
             <ul>
-              <li><i class="bi bi-chevron-right"></i> <strong>Birthday:</strong> <span itemprop="birthDate" content="1994-09-18">18 September 1994</span></li>
-              <li><i class="bi bi-chevron-right"></i> <strong>Website:</strong> <span itemprop="url">www.rabigorkhali.com.np</span></li>
-              <li><i class="bi bi-chevron-right"></i> <strong>Phone:</strong> <span itemprop="telephone">+977 9843169319</span></li>
-              <li><i class="bi bi-chevron-right"></i> <strong>City:</strong> <span itemprop="address" itemscope itemtype="https://schema.org/PostalAddress"><span itemprop="addressLocality">Bhaktapur</span>, <span itemprop="addressCountry">Nepal</span></span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Birthday:</strong> <span>18 September 1994</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Website:</strong> <span>www.rabigorkhali.com.np</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Phone:</strong> <span>+977 9843169319</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>City:</strong> <span>Bhaktapur, Nepal</span></li>
             </ul>
           </div>
           <div class="col-lg-6">
             <ul>
               <li><i class="bi bi-chevron-right"></i> <strong>Age:</strong> <span>31</span></li>
-              <li><i class="bi bi-chevron-right"></i> <strong>Degree:</strong> <span itemprop="hasCredential">D.Eng.IT, Bsc. IT, MBA</span></li>
-              <li><i class="bi bi-chevron-right"></i> <strong>Email:</strong> <span itemprop="email">rabigorkhaly@gmail.com</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Degree:</strong> <span>D.Eng.IT, Bsc. IT, MBA</span></li>
+              <li><i class="bi bi-chevron-right"></i> <strong>Email:</strong> <span>rabigorkhaly@gmail.com</span></li>
               <li><i class="bi bi-chevron-right"></i> <strong>Freelance:</strong> <span>Available</span></li>
             </ul>
           </div>
@@ -463,7 +417,7 @@
 
 
 <!-- Skills Section -->
-<section id="skills" class="skills section light-background" itemscope itemtype="https://schema.org/Person">
+<section id="skills" class="skills section light-background">
   <!-- Section Title -->
   <div class="container section-title" data-aos="fade-up">
     <h2>Skills & Expertise</h2>
@@ -474,21 +428,21 @@
     <div class="row skills-content skills-animation">
       <div class="col-lg-6">
         <div class="progress">
-          <span class="skill"><span itemprop="knowsAbout">GIS (PostGIS, PgRouting)</span> <i class="val">100%</i></span>
+          <span class="skill"><span>GIS (PostGIS, PgRouting)</span> <i class="val">100%</i></span>
           <div class="progress-bar-wrap">
             <div class="progress-bar" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="GIS proficiency 100%"></div>
           </div>
         </div><!-- End Skills Item -->
 
         <div class="progress">
-          <span class="skill"><span itemprop="knowsAbout">PHP (Laravel, CodeIgniter, WordPress, Livewire)</span> <i class="val">100%</i></span>
+          <span class="skill"><span>PHP (Laravel, CodeIgniter, WordPress, Livewire)</span> <i class="val">100%</i></span>
           <div class="progress-bar-wrap">
             <div class="progress-bar" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="PHP proficiency 100%"></div>
           </div>
         </div><!-- End Skills Item -->
 
         <div class="progress">
-          <span class="skill"><span itemprop="knowsAbout">Database (PostgreSQL, MySQL, PL/SQL)</span> <i class="val">100%</i></span>
+          <span class="skill"><span>Database (PostgreSQL, MySQL, PL/SQL)</span> <i class="val">100%</i></span>
           <div class="progress-bar-wrap">
             <div class="progress-bar" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Database proficiency 100%"></div>
           </div>
@@ -497,21 +451,21 @@
 
       <div class="col-lg-6">
         <div class="progress">
-          <span class="skill"><span itemprop="knowsAbout">JavaScript (Node.js, jQuery, Vanilla)</span> <i class="val">80%</i></span>
+          <span class="skill"><span>JavaScript (Node.js, jQuery, Vanilla)</span> <i class="val">80%</i></span>
           <div class="progress-bar-wrap">
             <div class="progress-bar" role="progressbar" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100" aria-label="JavaScript proficiency 80%"></div>
           </div>
         </div><!-- End Skills Item -->
 
         <div class="progress">
-          <span class="skill"><span itemprop="knowsAbout">Frontend (HTML, CSS, Bootstrap)</span> <i class="val">80%</i></span>
+          <span class="skill"><span>Frontend (HTML, CSS, Bootstrap)</span> <i class="val">80%</i></span>
           <div class="progress-bar-wrap">
             <div class="progress-bar" role="progressbar" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100" aria-label="Frontend proficiency 80%"></div>
           </div>
         </div><!-- End Skills Item -->
 
         <div class="progress">
-          <span class="skill"><span itemprop="knowsAbout">Project Management Tools (Redmine, GitLab, Jira)</span> <i class="val">80%</i></span>
+          <span class="skill"><span>Project Management Tools (Redmine, GitLab, Jira)</span> <i class="val">80%</i></span>
           <div class="progress-bar-wrap">
             <div class="progress-bar" role="progressbar" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100" aria-label="Project Management Tools proficiency 80%"></div>
           </div>
@@ -952,22 +906,22 @@
 </section><!-- /Languages Section -->
 
 <!-- Contact Section -->
-<section id="contact" class="contact section" itemscope itemtype="https://schema.org/ContactPage">
+<section id="contact" class="contact section">
   <!-- Section Title -->
   <div class="container section-title" data-aos="fade-up">
     <h2>Contact</h2>
-    <p itemprop="description">Get in touch for collaboration opportunities, project discussions, or any inquiries about my services</p>
+    <p>Get in touch for collaboration opportunities, project discussions, or any inquiries about my services</p>
   </div><!-- End Section Title -->
 
   <div class="container" data-aos="fade-up" data-aos-delay="100">
     <div class="row gy-4">
-      <div class="col-lg-5" itemprop="mainEntity" itemscope itemtype="https://schema.org/ContactPoint">
+      <div class="col-lg-5">
         <div class="info-wrap">
           <div class="info-item d-flex" data-aos="fade-up" data-aos-delay="200">
             <i class="bi bi-geo-alt flex-shrink-0"></i>
-            <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+            <div>
               <h3>Address</h3>
-              <p><span itemprop="addressLocality">Bhaktapur</span>, <span itemprop="addressCountry">Nepal</span></p>
+              <p>Bhaktapur, Nepal</p>
             </div>
           </div><!-- End Info Item -->
 
@@ -975,7 +929,7 @@
             <i class="bi bi-telephone flex-shrink-0"></i>
             <div>
               <h3>Call Us</h3>
-              <p itemprop="telephone">+977 9843169319</p>
+              <p>+977 9843169319</p>
             </div>
           </div><!-- End Info Item -->
 
@@ -983,7 +937,7 @@
             <i class="bi bi-envelope flex-shrink-0"></i>
             <div>
               <h3>Email Us</h3>
-              <p itemprop="email">rabigorkhaly@gmail.com</p>
+              <p>rabigorkhaly@gmail.com</p>
             </div>
           </div><!-- End Info Item -->
 
