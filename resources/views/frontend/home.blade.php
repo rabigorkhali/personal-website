@@ -362,7 +362,7 @@
 
 @section('content')
 <!-- Hero Section -->
-<section id="hero" class="hero section dark-background">
+<section id="home" class="hero section dark-background">
   <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" data-aos="fade-in" class="">
   <div class="container" data-aos="fade-up" data-aos-delay="100">
     <h1>Rabi Gorkhali</h1>
