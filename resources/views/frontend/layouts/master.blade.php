@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   
   @php
     $seoConfig = config('seo');
@@ -166,6 +167,7 @@
         <li><a href="#resume"><i class="bi bi-file-earmark-text navicon"></i> Resume</a></li>
         <li><a href="#projects"><i class="bi bi-images navicon"></i> Portfolio</a></li>
         <li><a href="#games"><i class="bi bi-controller navicon"></i> Games</a></li>
+        <li><a href="{{ route('frontend.ai-text-detector') }}" target="_blank"><i class="bi bi-robot navicon"></i> AI Text Detector</a></li>
         {{-- <li class="dropdown"><a href="#"><i class="bi bi-menu-button navicon"></i> <span>Dropdown</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
           <ul>
             <li><a href="#">Dropdown 1</a></li>

@@ -13,6 +13,7 @@ use App\Models\NewsletterSubscription;
 use App\Models\ContactUs;
 use App\Mail\ContactFormMail;
 use Illuminate\Support\Facades\Mail;
+use App\Services\AiTextDetectorService;
 
 class FrontendController extends Controller
 {
@@ -234,5 +235,30 @@ class FrontendController extends Controller
     public function games()
     {
         return view('frontend.games');
+    }
+
+    /**
+     * Display the AI Text Detector page.
+     */
+    public function aiTextDetector()
+    {
+        return view('frontend.ai-text-detector');
+    }
+
+    /**
+     * API endpoint to analyze text for AI detection
+     */
+    public function analyzeAiText(Request $request)
+    {
+        $request->validate([
+            'text' => 'required|string|min:50|max:50000'
+        ]);
+
+        $text = $request->input('text');
+        
+        $detector = new AiTextDetectorService();
+        $result = $detector->analyzeText($text);
+        
+        return response()->json($result);
     }
 }
