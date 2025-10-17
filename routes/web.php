@@ -45,9 +45,9 @@ Route::post('password/reset', [App\Http\Controllers\Auth\ResetPasswordController
 Route::get('/', [FrontendController::class, 'index'])->name('frontend.home');
 Route::post('/contact', [FrontendController::class, 'submitContact'])->name('frontend.contact.submit');
 Route::get('/games', [FrontendController::class, 'games'])->name('frontend.games');
-Route::get('/ai-text-detector', [FrontendController::class, 'aiTextDetector'])->name('frontend.ai-text-detector');
-Route::post('/api/analyze-ai-text', [FrontendController::class, 'analyzeAiText'])->name('api.analyze-ai-text');
-Route::post('/api/humanize-ai-text', [FrontendController::class, 'humanizeAiText'])->name('api.humanize-ai-text');
+Route::get('/free-ai-text-detector', [FrontendController::class, 'aiTextDetector'])->name('frontend.ai-text-detector');
+Route::post('/api/free-analyze-ai-text', [FrontendController::class, 'analyzeAiText'])->name('api.analyze-ai-text');
+Route::post('/api/free-humanize-ai-text', [FrontendController::class, 'humanizeAiText'])->name('api.humanize-ai-text');
 
 // SEO Routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
