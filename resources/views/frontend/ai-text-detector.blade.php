@@ -75,7 +75,8 @@
         flex-wrap: wrap;
     }
 
-    .btn-analyze {
+    .btn-analyze,
+    .btn-humanize {
         flex: 1;
         min-width: 150px;
         padding: 15px 30px;
@@ -95,6 +96,21 @@
     }
 
     .btn-analyze:disabled {
+        background: #cbd5e1;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    .btn-humanize {
+        background: linear-gradient(135deg, #7c3aed 0%, #9333ea 100%);
+    }
+
+    .btn-humanize:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(124, 58, 237, 0.3);
+    }
+
+    .btn-humanize:disabled {
         background: #cbd5e1;
         cursor: not-allowed;
         transform: none;
@@ -376,7 +392,207 @@
         line-height: 1.6;
     }
 
+    .humanized-section {
+        display: none;
+        margin-top: 30px;
+        padding: 30px;
+        background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%);
+        border-radius: 15px;
+        border: 2px solid #9333ea;
+    }
+
+    .humanized-section.show {
+        display: block;
+        animation: slideIn 0.5s ease;
+    }
+
+    .humanized-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .humanized-header h3 {
+        color: #7c3aed;
+        font-size: 1.5rem;
+        margin: 0;
+    }
+
+    .humanized-comparison {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    .comparison-box {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .comparison-box h4 {
+        color: #374151;
+        font-size: 1.1rem;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .comparison-text {
+        color: #1f2937;
+        line-height: 1.8;
+        font-size: 15px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+    }
+
+    .copy-btn {
+        margin-top: 15px;
+        padding: 10px 20px;
+        background: #7c3aed;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        transition: background 0.2s ease;
+    }
+
+    .copy-btn:hover {
+        background: #6d28d9;
+    }
+
+    .changes-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        background: #10b981;
+        color: white;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 600;
+        margin-left: 10px;
+    }
+
+    /* QuillBot-style Category Breakdown */
+    .category-breakdown {
+        margin-top: 30px;
+        padding: 25px;
+        background: #f8fafc;
+        border-radius: 15px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .category-breakdown h3 {
+        color: #0f172a;
+        font-size: 1.3rem;
+        margin-bottom: 20px;
+        font-weight: 600;
+    }
+
+    .category-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+    }
+
+    .category-item {
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        border: 2px solid #e2e8f0;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .category-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .category-ai {
+        border-color: #ef4444;
+    }
+
+    .category-ai-refined {
+        border-color: #f59e0b;
+    }
+
+    .category-human-refined {
+        border-color: #3b82f6;
+    }
+
+    .category-human {
+        border-color: #10b981;
+    }
+
+    .category-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 8px;
+    }
+
+    .category-value {
+        font-size: 24px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .category-ai .category-value {
+        color: #ef4444;
+    }
+
+    .category-ai-refined .category-value {
+        color: #f59e0b;
+    }
+
+    .category-human-refined .category-value {
+        color: #3b82f6;
+    }
+
+    .category-human .category-value {
+        color: #10b981;
+    }
+
+    .category-bar {
+        height: 8px;
+        background: #e2e8f0;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .category-fill {
+        height: 100%;
+        transition: width 0.8s ease;
+        border-radius: 10px;
+    }
+
+    .category-ai .category-fill {
+        background: #ef4444;
+    }
+
+    .category-ai-refined .category-fill {
+        background: #f59e0b;
+    }
+
+    .category-human-refined .category-fill {
+        background: #3b82f6;
+    }
+
+    .category-human .category-fill {
+        background: #10b981;
+    }
+
     @media (max-width: 768px) {
+        .category-grid {
+            grid-template-columns: 1fr;
+        }
+        .humanized-comparison {
+            grid-template-columns: 1fr;
+        }
         .detector-header h1 {
             font-size: 2rem;
         }
@@ -405,7 +621,7 @@
 <div class="ai-detector-container">
     <div class="detector-header">
         <h1>🤖 Free AI Text Detector</h1>
-        <p>Advanced AI detection tool that analyzes text to identify AI-generated content with precision. Paste your text below to get started.</p>
+        <p>Advanced AI detection tool powered by QuillBot-inspired algorithms. Uses perplexity and burstiness analysis to identify AI-generated content with precision. Minimum 80 words required.</p>
     </div>
 
     <div class="detector-card">
@@ -413,7 +629,7 @@
             <textarea 
                 id="textInput" 
                 class="text-input-area" 
-                placeholder="Paste your text here to analyze if it's AI-generated or human-written. Minimum 50 characters required for accurate analysis..."
+                placeholder="Paste your text here to analyze if it's AI-generated or human-written. Minimum 80 words (approximately 400 characters) required for accurate analysis like QuillBot..."
             ></textarea>
             <div class="char-count">
                 <span id="charCount">0</span> characters
@@ -423,6 +639,9 @@
         <div class="action-buttons">
             <button id="analyzeBtn" class="btn-analyze" disabled>
                 <i class="bi bi-cpu"></i> Analyze Text
+            </button>
+            <button id="humanizeBtn" class="btn-humanize" disabled>
+                <i class="bi bi-magic"></i> Humanize Text
             </button>
             <button id="clearBtn" class="btn-clear">
                 <i class="bi bi-x-circle"></i> Clear
@@ -472,6 +691,41 @@
                 </div>
             </div>
 
+            <!-- QuillBot-style 4-category breakdown -->
+            <div class="category-breakdown">
+                <h3>Content Classification</h3>
+                <div class="category-grid">
+                    <div class="category-item category-ai">
+                        <div class="category-label">AI-generated</div>
+                        <div class="category-value" id="catAiGenerated">0%</div>
+                        <div class="category-bar">
+                            <div class="category-fill" id="catAiGeneratedBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="category-item category-ai-refined">
+                        <div class="category-label">AI-generated & AI-refined</div>
+                        <div class="category-value" id="catAiRefined">0%</div>
+                        <div class="category-bar">
+                            <div class="category-fill" id="catAiRefinedBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="category-item category-human-refined">
+                        <div class="category-label">Human-written & AI-refined</div>
+                        <div class="category-value" id="catHumanRefined">0%</div>
+                        <div class="category-bar">
+                            <div class="category-fill" id="catHumanRefinedBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="category-item category-human">
+                        <div class="category-label">Human-written</div>
+                        <div class="category-value" id="catHuman">0%</div>
+                        <div class="category-bar">
+                            <div class="category-fill" id="catHumanBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="highlighted-text">
                 <h3>Highlighted Analysis</h3>
                 <div id="highlightedContent"></div>
@@ -484,6 +738,30 @@
                         <div class="legend-box human"></div>
                         <span>Likely Human-Written</span>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="humanized-section" id="humanizedSection">
+            <div class="humanized-header">
+                <h3>✨ Humanized Text</h3>
+                <span class="changes-badge" id="changesBadge">0% changed</span>
+            </div>
+            <div class="humanized-comparison">
+                <div class="comparison-box">
+                    <h4>
+                        <i class="bi bi-robot"></i> Original Text
+                    </h4>
+                    <div class="comparison-text" id="originalText"></div>
+                </div>
+                <div class="comparison-box">
+                    <h4>
+                        <i class="bi bi-person-check"></i> Humanized Text
+                    </h4>
+                    <div class="comparison-text" id="humanizedText"></div>
+                    <button class="copy-btn" id="copyHumanizedBtn">
+                        <i class="bi bi-clipboard"></i> Copy Humanized Text
+                    </button>
                 </div>
             </div>
         </div>
@@ -547,18 +825,22 @@
     const textInput = document.getElementById('textInput');
     const charCount = document.getElementById('charCount');
     const analyzeBtn = document.getElementById('analyzeBtn');
+    const humanizeBtn = document.getElementById('humanizeBtn');
     const clearBtn = document.getElementById('clearBtn');
     const loading = document.getElementById('loading');
     const resultsSection = document.getElementById('resultsSection');
+    const humanizedSection = document.getElementById('humanizedSection');
 
     // Get CSRF token
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
 
-    // Character count
+    // Character count and word count
     textInput.addEventListener('input', function() {
         const count = this.value.length;
-        charCount.textContent = count;
-        analyzeBtn.disabled = count < 50;
+        const wordCount = this.value.trim().split(/\s+/).filter(w => w.length > 0).length;
+        charCount.textContent = count + ' (' + wordCount + ' words)';
+        analyzeBtn.disabled = wordCount < 80; // QuillBot requires 80 words
+        humanizeBtn.disabled = count < 10;
     });
 
     // Clear button
@@ -566,7 +848,9 @@
         textInput.value = '';
         charCount.textContent = '0';
         analyzeBtn.disabled = true;
+        humanizeBtn.disabled = true;
         resultsSection.classList.remove('show');
+        humanizedSection.classList.remove('show');
     });
 
     // Analyze button
@@ -574,11 +858,17 @@
         analyzeText();
     });
 
+    // Humanize button
+    humanizeBtn.addEventListener('click', function() {
+        humanizeText();
+    });
+
     function analyzeText() {
         const text = textInput.value.trim();
+        const wordCount = text.split(/\s+/).filter(w => w.length > 0).length;
         
-        if (text.length < 50) {
-            alert('Please enter at least 50 characters for accurate analysis.');
+        if (wordCount < 80) {
+            alert('Please enter at least 80 words (approximately 400 characters) for accurate analysis, similar to QuillBot\'s requirement.');
             return;
         }
 
@@ -655,6 +945,21 @@
             document.getElementById('humanProgress').style.width = analysis.humanProbability + '%';
         }, 100);
         
+        // Update QuillBot-style category breakdown
+        if (analysis.categoryBreakdown) {
+            document.getElementById('catAiGenerated').textContent = analysis.categoryBreakdown.aiGenerated + '%';
+            document.getElementById('catAiRefined').textContent = analysis.categoryBreakdown.aiGeneratedAiRefined + '%';
+            document.getElementById('catHumanRefined').textContent = analysis.categoryBreakdown.humanWrittenAiRefined + '%';
+            document.getElementById('catHuman').textContent = analysis.categoryBreakdown.humanWritten + '%';
+            
+            setTimeout(() => {
+                document.getElementById('catAiGeneratedBar').style.width = analysis.categoryBreakdown.aiGenerated + '%';
+                document.getElementById('catAiRefinedBar').style.width = analysis.categoryBreakdown.aiGeneratedAiRefined + '%';
+                document.getElementById('catHumanRefinedBar').style.width = analysis.categoryBreakdown.humanWrittenAiRefined + '%';
+                document.getElementById('catHumanBar').style.width = analysis.categoryBreakdown.humanWritten + '%';
+            }, 200);
+        }
+        
         // Highlight text
         const highlightedContent = document.getElementById('highlightedContent');
         let highlightedHtml = '';
@@ -689,6 +994,89 @@
         const highlightedElements = document.querySelectorAll('.ai-text');
         console.log('Highlighted elements found:', highlightedElements.length);
     }
+
+    function humanizeText() {
+        const text = textInput.value.trim();
+        
+        if (text.length < 10) {
+            alert('Please enter at least 10 characters to humanize.');
+            return;
+        }
+
+        // Show loading
+        loading.classList.add('show');
+        humanizedSection.classList.remove('show');
+        humanizeBtn.disabled = true;
+
+        // Make AJAX request to backend
+        fetch('{{ route("api.humanize-ai-text") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ text: text })
+        })
+        .then(response => response.json())
+        .then(data => {
+            loading.classList.remove('show');
+            humanizeBtn.disabled = false;
+            
+            if (data.error) {
+                alert(data.message || 'An error occurred while humanizing the text.');
+                return;
+            }
+            
+            // Display humanized results
+            displayHumanizedResults(data);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            loading.classList.remove('show');
+            humanizeBtn.disabled = false;
+            alert('Failed to humanize text. Please try again.');
+        });
+    }
+
+    function displayHumanizedResults(data) {
+        // Update original text
+        document.getElementById('originalText').textContent = data.original;
+        
+        // Update humanized text
+        document.getElementById('humanizedText').textContent = data.humanized;
+        
+        // Update changes badge
+        document.getElementById('changesBadge').textContent = data.changes_made + '% changed';
+        
+        // Show results with animation
+        humanizedSection.classList.add('show');
+        
+        // Smooth scroll to results
+        setTimeout(() => {
+            humanizedSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 100);
+    }
+
+    // Copy humanized text button
+    document.getElementById('copyHumanizedBtn').addEventListener('click', function() {
+        const humanizedText = document.getElementById('humanizedText').textContent;
+        
+        navigator.clipboard.writeText(humanizedText).then(() => {
+            // Change button text temporarily
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="bi bi-check-circle"></i> Copied!';
+            this.style.background = '#10b981';
+            
+            setTimeout(() => {
+                this.innerHTML = originalText;
+                this.style.background = '#7c3aed';
+            }, 2000);
+        }).catch(err => {
+            console.error('Failed to copy:', err);
+            alert('Failed to copy text. Please copy manually.');
+        });
+    });
 
     function escapeHtml(text) {
         const div = document.createElement('div');

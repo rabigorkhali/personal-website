@@ -251,13 +251,39 @@ class FrontendController extends Controller
     public function analyzeAiText(Request $request)
     {
         $request->validate([
-            'text' => 'required|string|min:50|max:50000'
+            'text' => 'required|string|min:80|max:50000'
+        ]);
+
+        $text = $request->input('text');
+        
+        // Count words to ensure minimum
+        $wordCount = str_word_count($text);
+        if ($wordCount < 80) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Text too short for accurate analysis. Please provide at least 80 words.'
+            ], 400);
+        }
+        
+        $detector = new AiTextDetectorService();
+        $result = $detector->analyzeText($text);
+        
+        return response()->json($result);
+    }
+
+    /**
+     * API endpoint to humanize AI-generated text
+     */
+    public function humanizeAiText(Request $request)
+    {
+        $request->validate([
+            'text' => 'required|string|min:10|max:50000'
         ]);
 
         $text = $request->input('text');
         
         $detector = new AiTextDetectorService();
-        $result = $detector->analyzeText($text);
+        $result = $detector->humanizeText($text);
         
         return response()->json($result);
     }
