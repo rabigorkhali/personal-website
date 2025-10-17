@@ -30,6 +30,19 @@ class SeoController extends Controller
                 ]
             ],
             [
+                'loc' => $seoConfig['site']['url'] . '/free-ai-text-detector',
+                'lastmod' => date('Y-m-d'),
+                'changefreq' => 'daily',
+                'priority' => '0.95',
+                'images' => [
+                    [
+                        'loc' => $seoConfig['site']['url'] . '/assets/img/ai-text-detector-og.png',
+                        'title' => 'Free AI Text Detector - AI Content Checker & ChatGPT Detector',
+                        'caption' => 'Advanced AI detection tool. Detect ChatGPT, GPT-4, and AI-generated content instantly.'
+                    ]
+                ]
+            ],
+            [
                 'loc' => $seoConfig['site']['url'] . '#about',
                 'lastmod' => date('Y-m-d'),
                 'changefreq' => 'monthly',

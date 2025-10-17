@@ -44,5 +44,19 @@ class Config extends Model
         'secondary_logo',
         'menu_json',
         'footer_json',
+        'ai_text_detector_views',
+        'page_views_stats',
+    ];
+
+    /**
+     * The attributes that should be cast.
+     *
+     * @var array
+     */
+    protected $casts = [
+        'menu_json' => 'array',
+        'footer_json' => 'array',
+        'page_views_stats' => 'array',
+        'ai_text_detector_views' => 'integer',
     ];
 }

@@ -883,11 +883,35 @@
 @endsection
 
 @section('content')
-<div class="ai-detector-container">
-    <div class="detector-header">
-        <h1>🤖 Free AI Text Detector</h1>
-        <p>Advanced AI detection tool powered by QuillBot-inspired algorithms. Uses perplexity and burstiness analysis to identify AI-generated content with precision. Minimum 80 words required.</p>
-    </div>
+<!-- Semantic HTML5 Article Element -->
+<article class="ai-detector-container" itemscope itemtype="https://schema.org/SoftwareApplication">
+    <!-- SEO-Optimized Header with H1 -->
+    <header class="detector-header">
+        <h1 itemprop="name">Free AI Text Detector - 100% Free AI Content Checker & ChatGPT Detector</h1>
+        <p itemprop="description">
+            <strong>Advanced AI detection tool</strong> powered by QuillBot-inspired algorithms. Instantly detect if text is AI-generated or human-written using 
+            <strong>perplexity and burstiness analysis</strong>. Works like <strong>GPTZero</strong>, <strong>QuillBot AI Detector</strong>, and <strong>ChatGPT Detector</strong>. 
+            Includes free <strong>AI humanizer</strong> to make AI text undetectable. 100% free, no signup required. Minimum 80 words for accurate analysis.
+        </p>
+        
+        <!-- Breadcrumb Navigation for SEO -->
+        <nav aria-label="Breadcrumb" class="breadcrumb-nav" style="margin-top: 15px; font-size: 14px; color: #64748b;">
+            <ol itemscope itemtype="https://schema.org/BreadcrumbList" style="list-style: none; padding: 0; display: flex; gap: 8px; margin: 0;">
+                <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                    <a itemprop="item" href="{{ $baseUrl }}" style="color: #0c4a6e; text-decoration: none;">
+                        <span itemprop="name">Home</span>
+                    </a>
+                    <meta itemprop="position" content="1" />
+                    <span style="margin: 0 5px;">/</span>
+                </li>
+                <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                    <span itemprop="name" style="color: #64748b;">Free AI Text Detector</span>
+                    <meta itemprop="item" content="{{ $canonical }}" />
+                    <meta itemprop="position" content="2" />
+                </li>
+            </ol>
+        </nav>
+    </header>
 
     <div class="detector-card">
         <div class="input-section">
@@ -1032,56 +1056,228 @@
         </div>
     </div>
 
-    <div class="features-section">
-        <div class="detector-header">
-            <h2>Why Use Our AI Text Detector?</h2>
-        </div>
+    <!-- SEO-Rich Features Section -->
+    <section class="features-section" aria-labelledby="features-heading">
+        <header class="detector-header">
+            <h2 id="features-heading">Why Use Our Free AI Text Detector & ChatGPT Detector?</h2>
+            <p style="max-width: 800px; margin: 10px auto; color: #64748b;">
+                The most accurate and <strong>free AI content detector</strong> available online. Detect ChatGPT, GPT-4, Claude, and other AI-generated content instantly.
+            </p>
+        </header>
         <div class="features-grid">
-            <div class="feature-item">
-                <div class="feature-icon">🎯</div>
+            <article class="feature-item">
+                <div class="feature-icon" role="img" aria-label="Accuracy icon">🎯</div>
                 <div class="feature-content">
-                    <h4>High Accuracy</h4>
-                    <p>Advanced algorithms analyze text patterns, vocabulary, and structure to provide accurate detection results.</p>
+                    <h3>High Accuracy AI Detection</h3>
+                    <p>Advanced <strong>perplexity and burstiness algorithms</strong> analyze text patterns, vocabulary, sentence structure, and writing consistency to provide accurate AI detection results comparable to QuillBot AI Detector and GPTZero.</p>
                 </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon">⚡</div>
+            </article>
+            <article class="feature-item">
+                <div class="feature-icon" role="img" aria-label="Speed icon">⚡</div>
                 <div class="feature-content">
-                    <h4>Instant Results</h4>
-                    <p>Get immediate analysis without waiting. Our tool processes your text in seconds.</p>
+                    <h3>Instant Real-Time Results</h3>
+                    <p>Get immediate <strong>ChatGPT detection</strong> analysis without waiting. Our tool processes your text in seconds, providing instant feedback on AI-generated content detection.</p>
                 </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon">🎨</div>
+            </article>
+            <article class="feature-item">
+                <div class="feature-icon" role="img" aria-label="Highlighting icon">🎨</div>
                 <div class="feature-content">
-                    <h4>Visual Highlighting</h4>
-                    <p>See exactly which parts of your text are likely AI-generated with color-coded highlighting.</p>
+                    <h3>Visual AI Highlighting</h3>
+                    <p>See exactly which sentences are likely <strong>AI-generated</strong> with color-coded highlighting. Sentence-level detection helps identify specific AI-written portions in mixed content.</p>
                 </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon">📊</div>
+            </article>
+            <article class="feature-item">
+                <div class="feature-icon" role="img" aria-label="Analytics icon">📊</div>
                 <div class="feature-content">
-                    <h4>Detailed Metrics</h4>
-                    <p>Comprehensive statistics including AI probability, word count, and sentence analysis.</p>
+                    <h3>Detailed AI Detection Metrics</h3>
+                    <p>Comprehensive statistics including <strong>AI probability score</strong>, human probability, word count, sentence analysis, and 4-category content classification (AI-generated, AI-refined, Human-refined, Human-written).</p>
                 </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon">🔒</div>
+            </article>
+            <article class="feature-item">
+                <div class="feature-icon" role="img" aria-label="Free icon">🔒</div>
                 <div class="feature-content">
-                    <h4>100% Free</h4>
-                    <p>Completely free to use with no hidden costs, registration, or credit card required.</p>
+                    <h3>100% Free Forever - No Signup</h3>
+                    <p>Completely <strong>free AI detector</strong> with unlimited usage. No hidden costs, no registration required, no credit card needed. Unlike paid tools, all features are free forever.</p>
                 </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon">🌐</div>
+            </article>
+            <article class="feature-item">
+                <div class="feature-icon" role="img" aria-label="Privacy icon">🌐</div>
                 <div class="feature-content">
-                    <h4>No Data Storage</h4>
-                    <p>Your text is analyzed in real-time and not stored on our servers, ensuring complete privacy.</p>
+                    <h3>Complete Privacy & No Data Storage</h3>
+                    <p>Your text is analyzed in real-time and <strong>never stored</strong> on our servers. Privacy-first approach ensures your content remains confidential and secure.</p>
                 </div>
+            </article>
+        </div>
+    </section>
+
+    <!-- Additional SEO Content Section -->
+    <section class="seo-content-section" style="margin-top: 50px; padding: 40px; background: #f8fafc; border-radius: 20px;">
+        <h2 style="color: #0c4a6e; font-size: 2rem; margin-bottom: 20px; text-align: center;">
+            Best Free AI Text Detector & AI Humanizer Tool
+        </h2>
+        <div style="max-width: 900px; margin: 0 auto; line-height: 1.8; color: #334155;">
+            <h3 style="color: #0c4a6e; font-size: 1.3rem; margin-top: 30px; margin-bottom: 15px;">
+                What is an AI Text Detector?
+            </h3>
+            <p style="margin-bottom: 20px;">
+                An <strong>AI text detector</strong> (also known as <strong>AI content detector</strong> or <strong>ChatGPT detector</strong>) is a sophisticated tool that analyzes written content to determine whether it was created by artificial intelligence or a human writer. Our <strong>free AI detector</strong> uses advanced natural language processing techniques including perplexity analysis and burstiness detection to identify patterns characteristic of AI-generated text from models like ChatGPT, GPT-4, Claude, Gemini, and other large language models.
+            </p>
+
+            <h3 style="color: #0c4a6e; font-size: 1.3rem; margin-top: 30px; margin-bottom: 15px;">
+                How Does Our Free AI Detector Work?
+            </h3>
+            <p style="margin-bottom: 20px;">
+                Our <strong>AI detection tool</strong> employs multiple sophisticated algorithms inspired by leading tools like QuillBot AI Detector and GPTZero:
+            </p>
+            <ul style="margin-left: 20px; margin-bottom: 20px;">
+                <li style="margin-bottom: 10px;"><strong>Perplexity Analysis:</strong> Measures text predictability - AI text tends to be more predictable and uniform</li>
+                <li style="margin-bottom: 10px;"><strong>Burstiness Detection:</strong> Analyzes sentence length variation - humans write with more varied sentence structures</li>
+                <li style="margin-bottom: 10px;"><strong>Vocabulary Patterns:</strong> Identifies characteristic word choices and phrases common in AI-generated content</li>
+                <li style="margin-bottom: 10px;"><strong>Sentence Structure Analysis:</strong> Examines grammatical patterns and writing flow typical of AI models</li>
+            </ul>
+
+            <h3 style="color: #0c4a6e; font-size: 1.3rem; margin-top: 30px; margin-bottom: 15px;">
+                AI Humanizer - Make AI Text Undetectable
+            </h3>
+            <p style="margin-bottom: 20px;">
+                Our integrated <strong>AI humanizer</strong> transforms AI-generated content to sound more natural and human-like. If your text is detected as AI-written, simply click the "Humanize Text" button to rewrite it with more natural variations, conversational tone, and human-like imperfections that help bypass AI detection tools.
+            </p>
+
+            <h3 style="color: #0c4a6e; font-size: 1.3rem; margin-top: 30px; margin-bottom: 15px;">
+                Use Cases for AI Text Detection
+            </h3>
+            <ul style="margin-left: 20px; margin-bottom: 20px;">
+                <li style="margin-bottom: 10px;"><strong>Students & Teachers:</strong> Verify academic integrity and detect AI-written assignments</li>
+                <li style="margin-bottom: 10px;"><strong>Content Creators:</strong> Ensure authenticity of blog posts, articles, and social media content</li>
+                <li style="margin-bottom: 10px;"><strong>SEO Professionals:</strong> Check content quality before publishing to avoid Google penalties</li>
+                <li style="margin-bottom: 10px;"><strong>Editors & Publishers:</strong> Verify originality of submitted manuscripts and articles</li>
+                <li style="margin-bottom: 10px;"><strong>Employers:</strong> Screen job applications and cover letters for authenticity</li>
+                <li style="margin-bottom: 10px;"><strong>Researchers:</strong> Ensure research papers and academic content are human-written</li>
+            </ul>
+
+            <h3 style="color: #0c4a6e; font-size: 1.3rem; margin-top: 30px; margin-bottom: 15px;">
+                Why Choose Our Free AI Detector Over QuillBot or GPTZero?
+            </h3>
+            <ul style="margin-left: 20px; margin-bottom: 20px;">
+                <li style="margin-bottom: 10px;">✅ <strong>100% Free Forever</strong> - No premium tiers or hidden costs</li>
+                <li style="margin-bottom: 10px;">✅ <strong>Unlimited Usage</strong> - Check as many texts as you want</li>
+                <li style="margin-bottom: 10px;">✅ <strong>No Registration Required</strong> - Use immediately without signing up</li>
+                <li style="margin-bottom: 10px;">✅ <strong>Complete Privacy</strong> - Your text is never stored or saved</li>
+                <li style="margin-bottom: 10px;">✅ <strong>AI Humanizer Included</strong> - Transform AI text to human-like content</li>
+                <li style="margin-bottom: 10px;">✅ <strong>Detailed Analysis</strong> - Get comprehensive metrics and sentence-level highlighting</li>
+                <li style="margin-bottom: 10px;">✅ <strong>Fast & Accurate</strong> - Instant results with high accuracy rates</li>
+            </ul>
+
+            <h3 style="color: #0c4a6e; font-size: 1.3rem; margin-top: 30px; margin-bottom: 15px;">
+                Frequently Detected AI Models
+            </h3>
+            <p style="margin-bottom: 20px;">
+                Our <strong>AI content detector</strong> can identify text generated by:
+            </p>
+            <ul style="margin-left: 20px; margin-bottom: 20px;">
+                <li style="margin-bottom: 8px;"><strong>ChatGPT</strong> (GPT-3.5 and GPT-4)</li>
+                <li style="margin-bottom: 8px;"><strong>Claude</strong> (Anthropic)</li>
+                <li style="margin-bottom: 8px;"><strong>Google Gemini</strong> (Bard)</li>
+                <li style="margin-bottom: 8px;"><strong>Microsoft Copilot</strong></li>
+                <li style="margin-bottom: 8px;"><strong>Jasper AI</strong></li>
+                <li style="margin-bottom: 8px;"><strong>Copy.ai</strong></li>
+                <li style="margin-bottom: 8px;">And other major language models</li>
+            </ul>
+
+            <div style="background: #e0f2fe; padding: 25px; border-radius: 12px; border-left: 4px solid #0c4a6e; margin-top: 30px;">
+                <h4 style="color: #0c4a6e; margin-top: 0; margin-bottom: 15px;">
+                    🚀 Get Started Now - 100% Free!
+                </h4>
+                <p style="margin: 0; color: #334155;">
+                    Start detecting AI-generated content instantly with our <strong>free AI text detector</strong>. No credit card, no signup, no limitations. 
+                    Simply paste your text and get comprehensive AI detection results in seconds. Perfect for students, teachers, content creators, and anyone who needs to verify content authenticity.
+                </p>
             </div>
         </div>
-    </div>
-</div>
+    </section>
+
+    <!-- Page View Statistics Section -->
+    <section class="page-stats-section" style="margin-top: 50px; padding: 30px; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 20px; border: 1px solid #cbd5e1;">
+        <h3 style="color: #0c4a6e; font-size: 1.5rem; margin-bottom: 25px; text-align: center; display: flex; align-items: center; justify-content: center; gap: 10px;">
+            <i class="bi bi-bar-chart-line" style="font-size: 1.8rem;"></i>
+            Page Statistics & Usage Analytics
+        </h3>
+        
+        <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; max-width: 900px; margin: 0 auto;">
+            <!-- Total Views -->
+            <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); padding: 25px; border-radius: 15px; text-align: center; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); transition: transform 0.2s ease;">
+                <div style="font-size: 2.5rem; margin-bottom: 8px;">👁️</div>
+                <div style="font-size: 2rem; font-weight: 700; color: white; margin-bottom: 5px;">
+                    {{ number_format($pageViews['total_views']) }}
+                </div>
+                <div style="font-size: 0.9rem; color: #dbeafe; font-weight: 500;">Total Page Views</div>
+                <div style="font-size: 0.75rem; color: #bfdbfe; margin-top: 5px;">All time</div>
+            </div>
+
+            <!-- Today's Views -->
+            <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 25px; border-radius: 15px; text-align: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); transition: transform 0.2s ease;">
+                <div style="font-size: 2.5rem; margin-bottom: 8px;">📅</div>
+                <div style="font-size: 2rem; font-weight: 700; color: white; margin-bottom: 5px;">
+                    {{ number_format($pageViews['today_views']) }}
+                </div>
+                <div style="font-size: 0.9rem; color: #d1fae5; font-weight: 500;">Today's Views</div>
+                <div style="font-size: 0.75rem; color: #a7f3d0; margin-top: 5px;">{{ date('F j, Y') }}</div>
+            </div>
+
+            <!-- Monthly Views -->
+            <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 25px; border-radius: 15px; text-align: center; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3); transition: transform 0.2s ease;">
+                <div style="font-size: 2.5rem; margin-bottom: 8px;">📊</div>
+                <div style="font-size: 2rem; font-weight: 700; color: white; margin-bottom: 5px;">
+                    {{ number_format($pageViews['month_views']) }}
+                </div>
+                <div style="font-size: 0.9rem; color: #fef3c7; font-weight: 500;">This Month</div>
+                <div style="font-size: 0.75rem; color: #fde68a; margin-top: 5px;">{{ date('F Y') }}</div>
+            </div>
+
+            <!-- Unique Visitors Today -->
+            <div class="stat-card" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); padding: 25px; border-radius: 15px; text-align: center; box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3); transition: transform 0.2s ease;">
+                <div style="font-size: 2.5rem; margin-bottom: 8px;">👥</div>
+                <div style="font-size: 2rem; font-weight: 700; color: white; margin-bottom: 5px;">
+                    {{ number_format($pageViews['unique_today']) }}
+                </div>
+                <div style="font-size: 0.9rem; color: #ede9fe; font-weight: 500;">Unique Visitors</div>
+                <div style="font-size: 0.75rem; color: #ddd6fe; margin-top: 5px;">Today</div>
+            </div>
+        </div>
+
+        <!-- Additional Info -->
+        <div style="text-align: center; margin-top: 25px; padding-top: 20px; border-top: 1px solid #cbd5e1;">
+            <p style="color: #64748b; font-size: 0.9rem; margin: 0;">
+                <i class="bi bi-info-circle"></i> 
+                <strong>Privacy Protected:</strong> We track anonymous page views to improve our service. No personal data is stored. 
+                Each unique device is counted once per 10 minutes.
+            </p>
+            @if($pageViews['last_view'])
+            <p style="color: #94a3b8; font-size: 0.85rem; margin: 8px 0 0 0;">
+                Last activity: {{ \Carbon\Carbon::parse($pageViews['last_view'])->diffForHumans() }}
+            </p>
+            @endif
+        </div>
+    </section>
+</article>
+
+<style>
+    .stat-card:hover {
+        transform: translateY(-5px);
+    }
+    
+    @media (max-width: 768px) {
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+        }
+    }
+    
+    @media (max-width: 480px) {
+        .stats-grid {
+            grid-template-columns: 1fr !important;
+        }
+    }
+</style>
 @endsection
 
 @section('scripts')

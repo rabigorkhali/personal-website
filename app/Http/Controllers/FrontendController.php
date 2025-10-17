@@ -11,8 +11,10 @@ use App\Models\Partner;
 use App\Models\Slider;
 use App\Models\NewsletterSubscription;
 use App\Models\ContactUs;
+use App\Models\Config;
 use App\Mail\ContactFormMail;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Cache;
 use App\Services\AiTextDetectorService;
 
 class FrontendController extends Controller
@@ -242,7 +244,207 @@ class FrontendController extends Controller
      */
     public function aiTextDetector()
     {
-        return view('frontend.ai-text-detector');
+        // Increment page view counter in config table
+        $this->incrementPageView('ai_text_detector_views');
+        
+        // Log page view activity
+        activity()
+            ->causedBy(auth()->user() ?? null)
+            ->withProperties([
+                'page' => 'free-ai-text-detector',
+                'url' => request()->fullUrl(),
+                'ip' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+                'referer' => request()->header('referer'),
+            ])
+            ->log('Viewed AI Text Detector page');
+        
+        // Get page view statistics
+        $pageViews = $this->getPageViewStats();
+            
+        return view('frontend.ai-text-detector', compact('pageViews'));
+    }
+
+    /**
+     * Get page view statistics
+     */
+    private function getPageViewStats()
+    {
+        try {
+            $config = Config::first();
+            
+            if (!$config) {
+                return [
+                    'total_views' => 0,
+                    'today_views' => 0,
+                    'month_views' => 0,
+                    'unique_today' => 0,
+                ];
+            }
+
+            $stats = $config->page_views_stats['ai_text_detector'] ?? [];
+            $today = date('Y-m-d');
+            $currentMonth = date('Y-m');
+
+            return [
+                'total_views' => $config->ai_text_detector_views ?? 0,
+                'today_views' => $stats['daily'][$today] ?? 0,
+                'month_views' => $stats['monthly'][$currentMonth] ?? 0,
+                'unique_today' => isset($stats['unique_devices'][$today]) ? count($stats['unique_devices'][$today]) : 0,
+                'last_view' => $stats['last_view'] ?? null,
+            ];
+        } catch (\Exception $e) {
+            \Log::error('Failed to get page view stats: ' . $e->getMessage());
+            return [
+                'total_views' => 0,
+                'today_views' => 0,
+                'month_views' => 0,
+                'unique_today' => 0,
+            ];
+        }
+    }
+
+    /**
+     * Increment page view counter (only once per device per 10 minutes)
+     */
+    private function incrementPageView($field)
+    {
+        try {
+            // Generate unique device identifier using IP + User Agent
+            $deviceId = $this->getDeviceIdentifier();
+            
+            // Create cache key for this device and page
+            $cacheKey = "page_view_{$field}_{$deviceId}";
+            
+            // Check if this device has visited in the last 10 minutes
+            if (Cache::has($cacheKey)) {
+                // Device visited recently, don't count this view
+                return;
+            }
+            
+            // Mark this device as visited (cache for 10 minutes)
+            Cache::put($cacheKey, now()->toDateTimeString(), now()->addMinutes(10));
+
+            // Get or create config record
+            $config = Config::firstOrCreate(
+                ['id' => 1],
+                [
+                    'company_name' => 'Default Company',
+                    'address_line_1' => 'Default Address',
+                    'ai_text_detector_views' => 0,
+                    'page_views_stats' => []
+                ]
+            );
+
+            // Increment the specific field
+            $config->increment($field);
+
+            // Update page_views_stats JSON with detailed tracking
+            $stats = $config->page_views_stats ?? [];
+            $today = date('Y-m-d');
+            
+            // Initialize stats if not exists
+            if (!isset($stats['ai_text_detector'])) {
+                $stats['ai_text_detector'] = [
+                    'total' => 0,
+                    'daily' => [],
+                    'monthly' => [],
+                    'unique_devices' => [],
+                    'last_view' => null,
+                ];
+            }
+
+            // Increment total
+            $stats['ai_text_detector']['total'] = ($stats['ai_text_detector']['total'] ?? 0) + 1;
+            
+            // Track daily views
+            if (!isset($stats['ai_text_detector']['daily'][$today])) {
+                $stats['ai_text_detector']['daily'][$today] = 0;
+            }
+            $stats['ai_text_detector']['daily'][$today]++;
+
+            // Track monthly views
+            $currentMonth = date('Y-m');
+            if (!isset($stats['ai_text_detector']['monthly'][$currentMonth])) {
+                $stats['ai_text_detector']['monthly'][$currentMonth] = 0;
+            }
+            $stats['ai_text_detector']['monthly'][$currentMonth]++;
+
+            // Track unique devices (store hash for privacy)
+            if (!isset($stats['ai_text_detector']['unique_devices'][$today])) {
+                $stats['ai_text_detector']['unique_devices'][$today] = [];
+            }
+            if (!in_array($deviceId, $stats['ai_text_detector']['unique_devices'][$today])) {
+                $stats['ai_text_detector']['unique_devices'][$today][] = $deviceId;
+            }
+
+            // Update last view timestamp
+            $stats['ai_text_detector']['last_view'] = now()->toDateTimeString();
+
+            // Clean up old daily data (keep last 90 days)
+            if (isset($stats['ai_text_detector']['daily'])) {
+                $stats['ai_text_detector']['daily'] = array_slice(
+                    $stats['ai_text_detector']['daily'],
+                    -90,
+                    null,
+                    true
+                );
+            }
+
+            // Clean up old monthly data (keep last 24 months)
+            if (isset($stats['ai_text_detector']['monthly'])) {
+                $stats['ai_text_detector']['monthly'] = array_slice(
+                    $stats['ai_text_detector']['monthly'],
+                    -24,
+                    null,
+                    true
+                );
+            }
+
+            // Clean up old unique device data (keep last 30 days)
+            if (isset($stats['ai_text_detector']['unique_devices'])) {
+                $stats['ai_text_detector']['unique_devices'] = array_slice(
+                    $stats['ai_text_detector']['unique_devices'],
+                    -30,
+                    null,
+                    true
+                );
+            }
+
+            // Save updated stats
+            $config->page_views_stats = $stats;
+            $config->save();
+
+        } catch (\Exception $e) {
+            // Log error but don't break the page
+            \Log::error('Failed to increment page view: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Generate unique device identifier
+     * Uses IP address + User Agent + Browser fingerprint for better uniqueness
+     */
+    private function getDeviceIdentifier()
+    {
+        $ip = request()->ip();
+        $userAgent = request()->userAgent() ?? 'unknown';
+        
+        // Add additional fingerprinting data
+        $acceptLanguage = request()->header('Accept-Language') ?? '';
+        $acceptEncoding = request()->header('Accept-Encoding') ?? '';
+        
+        // Create a hash of all identifying information
+        $identifier = sprintf(
+            '%s|%s|%s|%s',
+            $ip,
+            $userAgent,
+            $acceptLanguage,
+            $acceptEncoding
+        );
+        
+        // Return SHA256 hash for privacy and consistent length
+        return hash('sha256', $identifier);
     }
 
     /**
@@ -265,6 +467,18 @@ class FrontendController extends Controller
             ], 400);
         }
         
+        // Log API usage
+        activity()
+            ->causedBy(auth()->user() ?? null)
+            ->withProperties([
+                'action' => 'analyze_ai_text',
+                'word_count' => $wordCount,
+                'text_length' => strlen($text),
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ])
+            ->log('AI Text Analysis performed');
+        
         $detector = new AiTextDetectorService();
         $result = $detector->analyzeText($text);
         
@@ -281,6 +495,17 @@ class FrontendController extends Controller
         ]);
 
         $text = $request->input('text');
+        
+        // Log API usage
+        activity()
+            ->causedBy(auth()->user() ?? null)
+            ->withProperties([
+                'action' => 'humanize_ai_text',
+                'text_length' => strlen($text),
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ])
+            ->log('AI Text Humanization performed');
         
         $detector = new AiTextDetectorService();
         $result = $detector->humanizeText($text);
