@@ -2,8 +2,8 @@
 
 @php
   $seoConfig = config('seo');
-  $title = 'Rabi Gorkhali - Senior Backend & GIS Developer | ' . $seoConfig['site']['name'];
-  $description = 'Explore the portfolio of Rabi Gorkhali, a senior backend and GIS developer delivering Laravel, PostGIS, and spatial intelligence solutions for mission-driven organizations worldwide.';
+  $title = 'Rabi Gorkhali | Senior Backend & GIS Developer';
+  $description = 'Discover Rabi Gorkhali, senior backend and GIS developer delivering Laravel, PostGIS, and spatial intelligence solutions for mission-driven teams.';
   $keywords = 'Rabi Gorkhali, Senior Backend Developer, GIS Developer, Laravel Expert, PHP Developer, PostGIS Developer, PgRouting, PostgreSQL, Nepal Developer, Bhaktapur Developer, Web Development, Geographic Information System, Spatial Analysis, GPS Tracking, Geospatial Solutions, Software Development, Database Design, API Development, Project Management';
   $canonical = url()->current();
   $image = $seoConfig['site']['url'] . $seoConfig['site']['logo'];
