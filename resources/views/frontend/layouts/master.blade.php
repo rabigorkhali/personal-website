@@ -75,14 +75,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Raleway:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
 
   <!-- Vendor CSS Files -->
-  <link href="{{ asset('theme/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
-  <link href="{{ asset('theme/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
-  <link href="{{ asset('theme/vendor/aos/aos.css') }}" rel="stylesheet">
-  <link href="{{ asset('theme/vendor/glightbox/css/glightbox.min.css') }}" rel="stylesheet">
-  <link href="{{ asset('theme/vendor/swiper/swiper-bundle.min.css') }}" rel="stylesheet">
+  <link rel="preload" href="{{ asset('theme/vendor/bootstrap/css/bootstrap.min.css') }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="{{ asset('theme/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet"></noscript>
+  <link rel="preload" href="{{ asset('theme/vendor/bootstrap-icons/bootstrap-icons.css') }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="{{ asset('theme/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet"></noscript>
+  <link rel="preload" href="{{ asset('theme/vendor/aos/aos.css') }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="{{ asset('theme/vendor/aos/aos.css') }}" rel="stylesheet"></noscript>
+  <link rel="preload" href="{{ asset('theme/vendor/glightbox/css/glightbox.min.css') }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="{{ asset('theme/vendor/glightbox/css/glightbox.min.css') }}" rel="stylesheet"></noscript>
+  <link rel="preload" href="{{ asset('theme/vendor/swiper/swiper-bundle.min.css') }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="{{ asset('theme/vendor/swiper/swiper-bundle.min.css') }}" rel="stylesheet"></noscript>
 
   <!-- Main CSS File -->
-  <link href="{{ asset('theme/css/main.css') }}" rel="stylesheet">
+  <link rel="preload" href="{{ asset('theme/css/main.css') }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="{{ asset('theme/css/main.css') }}" rel="stylesheet"></noscript>
 
   <!-- JSON-LD Schema Markup -->
   <script type="application/ld+json">
@@ -144,7 +150,11 @@
     <i class="header-toggle d-xl-none bi bi-list"></i>
 
     <div class="profile-img">
-      <img src="{{ asset('assets/img/rabigorkhaliphoto.jpeg') }}" alt="Portrait of Rabi Gorkhali" class="img-fluid rounded-circle">
+      <picture>
+        <source srcset="{{ asset('assets/img/rabigorkhaliphoto.webp') }}" type="image/webp">
+        <source srcset="{{ asset('assets/img/rabigorkhaliphoto.jpeg') }}" type="image/jpeg">
+        <img src="{{ asset('assets/img/rabigorkhaliphoto.jpeg') }}" alt="Portrait of Rabi Gorkhali" class="img-fluid rounded-circle" width="800" height="800" loading="lazy">
+      </picture>
     </div>
 
     <a href="{{ route('frontend.home') }}" class="logo d-flex align-items-center justify-content-center">
@@ -220,19 +230,19 @@
   <div id="preloader"></div>
 
   <!-- Vendor JS Files -->
-  <script src="{{ asset('theme/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
-  <script src="{{ asset('theme/vendor/php-email-form/validate.js') }}"></script>
-  <script src="{{ asset('theme/vendor/aos/aos.js') }}"></script>
-  <script src="{{ asset('theme/vendor/typed.js/typed.umd.js') }}"></script>
-  <script src="{{ asset('theme/vendor/purecounter/purecounter_vanilla.js') }}"></script>
-  <script src="{{ asset('theme/vendor/waypoints/noframework.waypoints.js') }}"></script>
-  <script src="{{ asset('theme/vendor/glightbox/js/glightbox.min.js') }}"></script>
-  <script src="{{ asset('theme/vendor/imagesloaded/imagesloaded.pkgd.min.js') }}"></script>
-  <script src="{{ asset('theme/vendor/isotope-layout/isotope.pkgd.min.js') }}"></script>
-  <script src="{{ asset('theme/vendor/swiper/swiper-bundle.min.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/php-email-form/validate.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/aos/aos.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/typed.js/typed.umd.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/purecounter/purecounter_vanilla.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/waypoints/noframework.waypoints.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/glightbox/js/glightbox.min.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/imagesloaded/imagesloaded.pkgd.min.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/isotope-layout/isotope.pkgd.min.js') }}"></script>
+  <script defer src="{{ asset('theme/vendor/swiper/swiper-bundle.min.js') }}"></script>
 
   <!-- Main JS File -->
-  <script src="{{ asset('theme/js/main.js') }}"></script>
+  <script defer src="{{ asset('theme/js/main.js') }}"></script>
 
   <!-- Google reCAPTCHA -->
   @if(config('services.recaptcha.site_key'))

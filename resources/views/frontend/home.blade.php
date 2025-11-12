@@ -365,7 +365,11 @@
 @section('content')
 <!-- Hero Section -->
 <section id="home" class="hero section dark-background">
-  <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" data-aos="fade-in" class="">
+  <picture data-aos="fade-in" class="">
+    <source srcset="{{ asset('assets/img/rabigorkhali-cover.webp') }}" type="image/webp">
+    <source srcset="{{ asset('assets/img/rabigorkhali-cover.jpg') }}" type="image/jpeg">
+    <img src="{{ asset('assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" class="img-fluid w-100 h-auto" width="1734" height="1302" loading="eager">
+  </picture>
   <div class="container" data-aos="fade-up" data-aos-delay="100">
     <h1>Rabi Gorkhali - Senior Backend &amp; GIS Developer</h1>
     <p>I'm <span class="typed" data-typed-items="Senior Backend Developer, GIS Developer, Laravel Expert, Full Stack Developer">Senior Backend Developer</span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span></p>
@@ -383,7 +387,11 @@
   <div class="container" data-aos="fade-up" data-aos-delay="100">
     <div class="row gy-4 justify-content-center">
       <div class="col-lg-4">
-        <img src="{{ asset('assets/img/rabigorkhaliphoto.png') }}" class="img-fluid" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Photo">
+        <picture>
+          <source srcset="{{ asset('assets/img/rabigorkhaliphoto.webp') }}" type="image/webp">
+          <source srcset="{{ asset('assets/img/rabigorkhaliphoto.png') }}" type="image/png">
+          <img src="{{ asset('assets/img/rabigorkhaliphoto.png') }}" class="img-fluid" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Photo" width="800" height="800" loading="lazy">
+        </picture>
       </div>
       <div class="col-lg-8 content">
         <h2>Senior Backend &amp; GIS Developer</h2>
