@@ -144,13 +144,13 @@
     <i class="header-toggle d-xl-none bi bi-list"></i>
 
     <div class="profile-img">
-      <img src="{{ asset('assets/img/rabigorkhaliphoto.jpeg') }}" alt="" class="img-fluid rounded-circle">
+      <img src="{{ asset('assets/img/rabigorkhaliphoto.jpeg') }}" alt="Portrait of Rabi Gorkhali" class="img-fluid rounded-circle">
     </div>
 
     <a href="{{ route('frontend.home') }}" class="logo d-flex align-items-center justify-content-center">
       <!-- Uncomment the line below if you also wish to use an image logo -->
       <!-- <img src="{{ asset('tassets/img/rabigorkhaliphoto.jpeg') }}" alt=""> -->
-      <h1 class="sitename">Rabi Gorkhali</h1>
+      <span class="sitename">Rabi Gorkhali</span>
     </a>
 
     <div class="social-links text-center">

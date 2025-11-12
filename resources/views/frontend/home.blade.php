@@ -3,9 +3,9 @@
 @php
   $seoConfig = config('seo');
   $title = 'Rabi Gorkhali - Senior Backend & GIS Developer | ' . $seoConfig['site']['name'];
-  $description = 'Senior Backend & GIS Developer with 8+ years of experience in Laravel, PHP, PostgreSQL, PostGIS, and PgRouting. Passionate about technology and social service, dedicated to creating solutions that make a positive impact on the world.';
+  $description = 'Explore the portfolio of Rabi Gorkhali, a senior backend and GIS developer delivering Laravel, PostGIS, and spatial intelligence solutions for mission-driven organizations worldwide.';
   $keywords = 'Rabi Gorkhali, Senior Backend Developer, GIS Developer, Laravel Expert, PHP Developer, PostGIS Developer, PgRouting, PostgreSQL, Nepal Developer, Bhaktapur Developer, Web Development, Geographic Information System, Spatial Analysis, GPS Tracking, Geospatial Solutions, Software Development, Database Design, API Development, Project Management';
-  $canonical = $seoConfig['site']['url'];
+  $canonical = url()->current();
   $image = $seoConfig['site']['url'] . $seoConfig['site']['logo'];
 @endphp
 
@@ -365,7 +365,7 @@
 <section id="home" class="hero section dark-background">
   <img src="{{ asset('/assets/img/rabigorkhali-cover.jpg') }}" alt="Rabi Gorkhali - Senior Backend & GIS Developer Professional Cover Photo" data-aos="fade-in" class="">
   <div class="container" data-aos="fade-up" data-aos-delay="100">
-    <h1>Rabi Gorkhali</h1>
+    <h1>Rabi Gorkhali - Senior Backend &amp; GIS Developer</h1>
     <p>I'm <span class="typed" data-typed-items="Senior Backend Developer, GIS Developer, Laravel Expert, Full Stack Developer">Senior Backend Developer</span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span><span class="typed-cursor typed-cursor--blink" aria-hidden="true"></span></p>
   </div>
 </section><!-- /Hero Section -->
