@@ -992,6 +992,17 @@
             <button class="btn btn-primary">Play Now</button>
           </div>
         </div>
+
+        <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="700">
+          <div class="game-card" onclick="loadGame('typing')">
+            <div class="game-icon">
+              <i class="bi bi-keyboard" style="font-size: 3rem; color: #6366f1;"></i>
+            </div>
+            <h3>Typing Speed</h3>
+            <p>Type given words quickly and track your WPM score!</p>
+            <button class="btn btn-primary">Play Now</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1305,14 +1316,132 @@
   .color-box.wrong {
     border-color: #ef4444;
   }
+
+  /* Typing Speed Game */
+  .typing-game {
+    max-width: 640px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 32px 28px;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.08);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  .typing-scoreboard {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .typing-scoreboard .typing-stat {
+    flex: 1;
+    text-align: center;
+  }
+
+  .typing-scoreboard .typing-stat span {
+    display: block;
+  }
+
+  .typing-scoreboard .label {
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 6px;
+  }
+
+  .typing-scoreboard .value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .typing-word-display {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .typing-word {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #0ea5e9;
+    letter-spacing: 0.08em;
+    margin-bottom: 12px;
+  }
+
+  .typing-instruction {
+    margin-bottom: 16px;
+    color: #475569;
+  }
+
+  .typing-upcoming {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    color: #64748b;
+    font-size: 0.95rem;
+  }
+
+  .typing-upcoming span {
+    font-weight: 600;
+    color: #0f172a;
+  }
+
+  .typing-upcoming p {
+    margin: 0;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  .typing-input input {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 14px 18px;
+    text-align: center;
+    border-radius: 12px;
+  }
+
+  .typing-input input:disabled {
+    background: #e2e8f0;
+    cursor: not-allowed;
+  }
+
+  .typing-actions button {
+    min-width: 160px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .typing-result {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #1e293b;
+  }
 </style>
 @endpush
 
 @push('scripts')
 <script>
   let currentGame = null;
+  let typingGameInterval = null;
+
+  function cleanupTypingGame() {
+    if (typingGameInterval) {
+      clearInterval(typingGameInterval);
+      typingGameInterval = null;
+    }
+  }
 
   function loadGame(gameName) {
+    if (currentGame === 'typing') {
+      cleanupTypingGame();
+    }
+
     document.getElementById('game-menu').style.display = 'none';
     document.getElementById('game-container').style.display = 'block';
     currentGame = gameName;
@@ -1339,10 +1468,17 @@
       case 'flappy':
         initFlappyBird(gameArea);
         break;
+      case 'typing':
+        initTypingSpeedGame(gameArea);
+        break;
     }
   }
 
   function backToMenu() {
+    if (currentGame === 'typing') {
+      cleanupTypingGame();
+    }
+
     document.getElementById('game-menu').style.display = 'block';
     document.getElementById('game-container').style.display = 'none';
     currentGame = null;
@@ -1810,6 +1946,213 @@
       clearInterval(timer);
       alert('Time\'s up! Your score: ' + score);
       backToMenu();
+    }
+  }
+
+  // Typing Speed Game
+  function initTypingSpeedGame(container) {
+    cleanupTypingGame();
+
+    const typingWords = [
+      'creative', 'developer', 'keyboard', 'monitor', 'digital', 'network', 'frontend', 'backend', 'database', 'laravel',
+      'javascript', 'typescript', 'composer', 'artisan', 'blade', 'controller', 'component', 'interface', 'optimize', 'performance',
+      'analytics', 'insight', 'solution', 'progress', 'momentum', 'strategy', 'project', 'workflow', 'sprint', 'deploy',
+      'commit', 'version', 'branch', 'merge', 'cloud', 'server', 'storage', 'pixel', 'canvas', 'browser',
+      'responsive', 'semantic', 'accessibility', 'security', 'testing', 'debugging', 'refactor', 'scalable', 'resilient', 'reliable',
+      'innovation', 'productivity', 'automation', 'reliability', 'quality', 'delivery', 'collaborate', 'sustainable', 'vision', 'focus'
+    ];
+
+    let wordQueue = shuffleWords(typingWords);
+    let currentIndex = 0;
+    let correctWords = 0;
+    let totalWords = 0;
+    let timeLeft = 60;
+    let isRunning = false;
+    let startTime = null;
+
+    container.innerHTML = `
+      <div class="typing-game">
+        <div class="typing-scoreboard">
+          <div class="typing-stat">
+            <span class="label">Time Left</span>
+            <span class="value" id="typing-timer">60s</span>
+          </div>
+          <div class="typing-stat">
+            <span class="label">WPM</span>
+            <span class="value" id="typing-wpm">0</span>
+          </div>
+          <div class="typing-stat">
+            <span class="label">Accuracy</span>
+            <span class="value" id="typing-accuracy">0%</span>
+          </div>
+        </div>
+        <div class="typing-word-display">
+          <p class="typing-instruction">Type the highlighted word and press space or enter.</p>
+          <div class="typing-word" id="typing-current-word">Ready?</div>
+          <div class="typing-upcoming">
+            <span>Upcoming:</span>
+            <p id="typing-upcoming-words">—</p>
+          </div>
+        </div>
+        <div class="typing-input">
+          <input type="text" id="typing-input" class="form-control" placeholder="Click Start to begin" disabled>
+        </div>
+        <div class="typing-actions text-center">
+          <button id="typing-start" class="btn btn-primary mt-3">Start</button>
+        </div>
+        <div class="typing-result text-center mt-3" id="typing-result"></div>
+      </div>
+    `;
+
+    const timerEl = container.querySelector('#typing-timer');
+    const wpmEl = container.querySelector('#typing-wpm');
+    const accuracyEl = container.querySelector('#typing-accuracy');
+    const currentWordEl = container.querySelector('#typing-current-word');
+    const upcomingEl = container.querySelector('#typing-upcoming-words');
+    const inputEl = container.querySelector('#typing-input');
+    const startBtn = container.querySelector('#typing-start');
+    const resultEl = container.querySelector('#typing-result');
+
+    startBtn.addEventListener('click', () => {
+      if (isRunning) {
+        return;
+      }
+
+      resetGame();
+      startRound();
+    });
+
+    inputEl.addEventListener('keydown', (event) => {
+      if (!isRunning) return;
+
+      if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        const typed = inputEl.value.trim().toLowerCase();
+        if (!typed) {
+          inputEl.value = '';
+          return;
+        }
+
+        totalWords++;
+        if (typed === getCurrentWord()) {
+          correctWords++;
+        }
+
+        advanceWord();
+        inputEl.value = '';
+        updateStats();
+      }
+    });
+
+    function resetGame() {
+      wordQueue = shuffleWords(typingWords);
+      currentIndex = 0;
+      correctWords = 0;
+      totalWords = 0;
+      timeLeft = 60;
+      startTime = Date.now();
+      isRunning = true;
+      resultEl.textContent = '';
+      startBtn.disabled = true;
+      startBtn.textContent = 'In Progress';
+      inputEl.disabled = false;
+      inputEl.placeholder = 'Type the word here';
+      inputEl.focus();
+      updateStats();
+      setCurrentWord();
+
+      typingGameInterval = setInterval(() => {
+        timeLeft--;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateStats();
+          endGame();
+          return;
+        }
+        updateStats();
+      }, 1000);
+    }
+
+    function startRound() {
+      updateStats();
+    }
+
+    function setCurrentWord() {
+      currentWordEl.textContent = getCurrentWord().toUpperCase();
+      updateUpcomingWords();
+    }
+
+    function advanceWord() {
+      currentIndex++;
+      if (currentIndex >= wordQueue.length) {
+        wordQueue = wordQueue.concat(shuffleWords(typingWords));
+      }
+      setCurrentWord();
+    }
+
+    function getCurrentWord() {
+      return wordQueue[currentIndex] || typingWords[0];
+    }
+
+    function updateUpcomingWords() {
+      const upcomingWords = [];
+      for (let i = 1; i <= 5; i++) {
+        const index = currentIndex + i;
+        if (index < wordQueue.length) {
+          upcomingWords.push(wordQueue[index].toUpperCase());
+        } else {
+          break;
+        }
+      }
+      upcomingEl.textContent = upcomingWords.length ? upcomingWords.join(' • ') : '—';
+    }
+
+    function computeElapsedSeconds() {
+      if (!startTime) return 0;
+      return (Date.now() - startTime) / 1000;
+    }
+
+    function updateStats() {
+      const elapsedSeconds = computeElapsedSeconds();
+      const minutes = elapsedSeconds > 0 ? elapsedSeconds / 60 : 0;
+      const wpm = minutes > 0 ? Math.round(correctWords / minutes) : 0;
+      const accuracy = totalWords > 0 ? Math.round((correctWords / totalWords) * 100) : 0;
+
+      timerEl.textContent = `${Math.max(0, timeLeft)}s`;
+      wpmEl.textContent = wpm;
+      accuracyEl.textContent = `${accuracy}%`;
+    }
+
+    function endGame() {
+      cleanupTypingGame();
+      isRunning = false;
+
+      const elapsedSeconds = computeElapsedSeconds();
+      const minutes = elapsedSeconds > 0 ? elapsedSeconds / 60 : 0;
+      const finalWpm = minutes > 0 ? Math.round(correctWords / minutes) : 0;
+      const finalAccuracy = totalWords > 0 ? Math.round((correctWords / totalWords) * 100) : 0;
+
+      wpmEl.textContent = finalWpm;
+      accuracyEl.textContent = `${finalAccuracy}%`;
+      timerEl.textContent = '0s';
+
+      startBtn.disabled = false;
+      startBtn.textContent = 'Play Again';
+
+      inputEl.disabled = true;
+      inputEl.placeholder = 'Click Play Again to start';
+      inputEl.blur();
+
+      resultEl.textContent = `Time is up! Your WPM: ${finalWpm}, Accuracy: ${finalAccuracy}%`;
+    }
+
+    function shuffleWords(list) {
+      const clone = [...list];
+      for (let i = clone.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [clone[i], clone[j]] = [clone[j], clone[i]];
+      }
+      return clone;
     }
   }
 
