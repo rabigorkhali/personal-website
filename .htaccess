@@ -9,6 +9,8 @@ DirectoryIndex index.php
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     
     # Redirect to public directory
-    RewriteCond %{REQUEST_URI} !^/rabi-laravel-cms/public/
-    RewriteRule ^(.*)$ /rabi-laravel-cms/public/$1 [L,QSA]
+    RewriteCond %{REQUEST_URI} !^/personal-website/public/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ /personal-website/public/$1 [L,QSA]
 </IfModule>
