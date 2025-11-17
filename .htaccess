@@ -1,32 +1,21 @@
-Options -Indexes
-DirectoryIndex index.php
-
 <IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+       Options -MultiViews
+    </IfModule>
+
     RewriteEngine On
-    
-    # Handle Authorization Header
-    RewriteCond %{HTTP:Authorization} .
-    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-    
-    # Don't rewrite if the request is already for the public directory
-    RewriteCond %{REQUEST_URI} ^/personal-website/public/
-    RewriteRule ^ - [L]
-    
-    # Don't rewrite if the request is for an actual file that exists in the current directory
-    RewriteCond %{REQUEST_FILENAME} -f
-    RewriteRule ^ - [L]
-    
-    # Don't rewrite if the request is for an actual directory that exists in the current directory
-    RewriteCond %{REQUEST_FILENAME} -d
-    RewriteRule ^ - [L]
-    
-    # Don't rewrite if the request is for the public directory itself
-    RewriteCond %{REQUEST_URI} ^/personal-website/public$
-    RewriteRule ^ - [L]
-    
-    # Rewrite everything else to public directory
-    # This will rewrite /personal-website/free-ai-text-detector to /personal-website/public/free-ai-text-detector
-    # Use %1 to reference the captured group from RewriteCond
-    RewriteCond %{REQUEST_URI} ^/personal-website/(.*)$
-    RewriteRule ^.*$ /personal-website/public/%1 [L,QSA]
+
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)/$ /$1 [L,R=301]
+
+    RewriteCond %{REQUEST_URI} !(\.css|\.js|\.png|\.jpg|\.gif|robots\.txt)$ [NC]
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(css|js|images)/(.*)$ public/$1/$2 [L,NC]
 </IfModule>
+
