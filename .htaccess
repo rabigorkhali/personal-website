@@ -8,9 +8,20 @@ DirectoryIndex index.php
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     
-    # Redirect to public directory
-    RewriteCond %{REQUEST_URI} !^/personal-website/public/
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
+    # Don't rewrite if the request is already for the public directory
+    RewriteCond %{REQUEST_URI} ^/personal-website/public/ [OR]
+    RewriteCond %{REQUEST_URI} ^/public/
+    RewriteRule ^ - [L]
+    
+    # Don't rewrite if the request is for an actual file that exists in the current directory
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+    
+    # Don't rewrite if the request is for an actual directory that exists in the current directory
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+    
+    # Rewrite everything else to public directory
+    # This will rewrite /personal-website/free-ai-text-detector to /personal-website/public/free-ai-text-detector
     RewriteRule ^(.*)$ /personal-website/public/$1 [L,QSA]
 </IfModule>
