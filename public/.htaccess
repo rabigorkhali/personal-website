@@ -18,7 +18,9 @@
     RewriteCond %{HTTP_HOST} !^127\.0\.0\.1$ [NC]
     RewriteRule ^ https://rabigorkhali.com.np%{REQUEST_URI} [L,R=301]
 
-    # Remove accidental /public prefix in URL
+    # Remove accidental /public prefix in URL (only on production)
+    RewriteCond %{HTTP_HOST} !^localhost$ [NC]
+    RewriteCond %{HTTP_HOST} !^127\.0\.0\.1$ [NC]
     RewriteRule ^public/?(.*)$ https://rabigorkhali.com.np/$1 [L,R=301]
 
     # Handle Authorization Header

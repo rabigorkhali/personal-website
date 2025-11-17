@@ -2,20 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Mail\ContactFormMail;
+use App\Models\Config;
+use App\Models\ContactUs;
+use App\Models\Event;
+use App\Models\NewsletterSubscription;
+use App\Models\Partner;
 use App\Models\Post;
+use App\Models\Slider;
 use App\Models\Team;
 use App\Models\Testimonial;
-use App\Models\Event;
-use App\Models\Partner;
-use App\Models\Slider;
-use App\Models\NewsletterSubscription;
-use App\Models\ContactUs;
-use App\Models\Config;
-use App\Mail\ContactFormMail;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Cache;
 use App\Services\AiTextDetectorService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 
 class FrontendController extends Controller
 {
@@ -68,8 +68,6 @@ class FrontendController extends Controller
         return view('frontend.pricing');
     }
 
-
-
     /**
      * Display the help center page.
      */
@@ -92,12 +90,12 @@ class FrontendController extends Controller
     public function subscribeNewsletter(Request $request)
     {
         $request->validate([
-            'email' => 'required|email|unique:newsletter_subscriptions,email'
+            'email' => 'required|email|unique:newsletter_subscriptions,email',
         ]);
 
         NewsletterSubscription::create([
             'email' => $request->email,
-            'status' => 'active'
+            'status' => 'active',
         ]);
 
         return redirect()->back()->with('success', 'Successfully subscribed to newsletter!');
@@ -139,7 +137,7 @@ class FrontendController extends Controller
     public function showEvent($slug)
     {
         $event = Event::where('slug', $slug)->firstOrFail();
-        
+
         return view('frontend.event', compact('event'));
     }
 
@@ -197,14 +195,14 @@ class FrontendController extends Controller
         // Verify reCAPTCHA only if configured
         if (!empty($recaptchaSecret)) {
             $recaptchaResponse = $request->input('g-recaptcha-response');
-            
+
             if (empty($recaptchaResponse)) {
                 return redirect()->back()->with('error', 'Please complete the reCAPTCHA verification.');
             }
-            
-            $verifyResponse = file_get_contents('https://www.google.com/recaptcha/api/siteverify?secret=' . $recaptchaSecret . '&response=' . $recaptchaResponse);
+
+            $verifyResponse = file_get_contents('https://www.google.com/recaptcha/api/siteverify?secret='.$recaptchaSecret.'&response='.$recaptchaResponse);
             $responseData = json_decode($verifyResponse);
-            
+
             if (!$responseData->success) {
                 return redirect()->back()->with('error', 'reCAPTCHA verification failed. Please try again.');
             }
@@ -225,9 +223,9 @@ class FrontendController extends Controller
             Mail::to('rabigorkhaly@gmail.com')->send(new ContactFormMail($contactData));
         } catch (\Exception $e) {
             // Log the error but don't fail the form submission
-            \Log::error('Failed to send contact form email: ' . $e->getMessage());
+            \Log::error('Failed to send contact form email: '.$e->getMessage());
         }
-        
+
         return redirect()->back()->with('success', 'Thank you for your message. We will get back to you soon!');
     }
 
@@ -244,35 +242,47 @@ class FrontendController extends Controller
      */
     public function aiTextDetector()
     {
-        // Increment page view counter in config table
-        $this->incrementPageView('ai_text_detector_views');
-        
-        // Log page view activity
-        activity()
-            ->causedBy(auth()->user() ?? null)
-            ->withProperties([
-                'page' => 'free-ai-text-detector',
-                'url' => request()->fullUrl(),
-                'ip' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-                'referer' => request()->header('referer'),
-            ])
-            ->log('Viewed AI Text Detector page');
-        
+        try {
+            // Increment page view counter in config table
+            $this->incrementPageView('ai_text_detector_views');
+        } catch (\Exception $e) {
+            // Log error but don't break the page
+            \Log::error('Failed to increment page view: '.$e->getMessage());
+        }
+
+        try {
+            // Log page view activity
+            if (function_exists('activity')) {
+                activity()
+                    ->causedBy(auth()->user() ?? null)
+                    ->withProperties([
+                        'page' => 'free-ai-text-detector',
+                        'url' => request()->fullUrl(),
+                        'ip' => request()->ip(),
+                        'user_agent' => request()->userAgent(),
+                        'referer' => request()->header('referer'),
+                    ])
+                    ->log('Viewed AI Text Detector page');
+            }
+        } catch (\Exception $e) {
+            // Log error but don't break the page
+            \Log::error('Failed to log activity: '.$e->getMessage());
+        }
+
         // Get page view statistics
         $pageViews = $this->getPageViewStats();
-            
+
         return view('frontend.ai-text-detector', compact('pageViews'));
     }
 
     /**
-     * Get page view statistics
+     * Get page view statistics.
      */
     private function getPageViewStats()
     {
         try {
             $config = Config::first();
-            
+
             if (!$config) {
                 return [
                     'total_views' => 0,
@@ -294,7 +304,8 @@ class FrontendController extends Controller
                 'last_view' => $stats['last_view'] ?? null,
             ];
         } catch (\Exception $e) {
-            \Log::error('Failed to get page view stats: ' . $e->getMessage());
+            \Log::error('Failed to get page view stats: '.$e->getMessage());
+
             return [
                 'total_views' => 0,
                 'today_views' => 0,
@@ -305,23 +316,23 @@ class FrontendController extends Controller
     }
 
     /**
-     * Increment page view counter (only once per device per 10 minutes)
+     * Increment page view counter (only once per device per 10 minutes).
      */
     private function incrementPageView($field)
     {
         try {
             // Generate unique device identifier using IP + User Agent
             $deviceId = $this->getDeviceIdentifier();
-            
+
             // Create cache key for this device and page
             $cacheKey = "page_view_{$field}_{$deviceId}";
-            
+
             // Check if this device has visited in the last 10 minutes
             if (Cache::has($cacheKey)) {
                 // Device visited recently, don't count this view
                 return;
             }
-            
+
             // Mark this device as visited (cache for 10 minutes)
             Cache::put($cacheKey, now()->toDateTimeString(), now()->addMinutes(10));
 
@@ -332,7 +343,7 @@ class FrontendController extends Controller
                     'company_name' => 'Default Company',
                     'address_line_1' => 'Default Address',
                     'ai_text_detector_views' => 0,
-                    'page_views_stats' => []
+                    'page_views_stats' => [],
                 ]
             );
 
@@ -342,7 +353,7 @@ class FrontendController extends Controller
             // Update page_views_stats JSON with detailed tracking
             $stats = $config->page_views_stats ?? [];
             $today = date('Y-m-d');
-            
+
             // Initialize stats if not exists
             if (!isset($stats['ai_text_detector'])) {
                 $stats['ai_text_detector'] = [
@@ -356,19 +367,19 @@ class FrontendController extends Controller
 
             // Increment total
             $stats['ai_text_detector']['total'] = ($stats['ai_text_detector']['total'] ?? 0) + 1;
-            
+
             // Track daily views
             if (!isset($stats['ai_text_detector']['daily'][$today])) {
                 $stats['ai_text_detector']['daily'][$today] = 0;
             }
-            $stats['ai_text_detector']['daily'][$today]++;
+            ++$stats['ai_text_detector']['daily'][$today];
 
             // Track monthly views
             $currentMonth = date('Y-m');
             if (!isset($stats['ai_text_detector']['monthly'][$currentMonth])) {
                 $stats['ai_text_detector']['monthly'][$currentMonth] = 0;
             }
-            $stats['ai_text_detector']['monthly'][$currentMonth]++;
+            ++$stats['ai_text_detector']['monthly'][$currentMonth];
 
             // Track unique devices (store hash for privacy)
             if (!isset($stats['ai_text_detector']['unique_devices'][$today])) {
@@ -414,26 +425,25 @@ class FrontendController extends Controller
             // Save updated stats
             $config->page_views_stats = $stats;
             $config->save();
-
         } catch (\Exception $e) {
             // Log error but don't break the page
-            \Log::error('Failed to increment page view: ' . $e->getMessage());
+            \Log::error('Failed to increment page view: '.$e->getMessage());
         }
     }
 
     /**
      * Generate unique device identifier
-     * Uses IP address + User Agent + Browser fingerprint for better uniqueness
+     * Uses IP address + User Agent + Browser fingerprint for better uniqueness.
      */
     private function getDeviceIdentifier()
     {
         $ip = request()->ip();
         $userAgent = request()->userAgent() ?? 'unknown';
-        
+
         // Add additional fingerprinting data
         $acceptLanguage = request()->header('Accept-Language') ?? '';
         $acceptEncoding = request()->header('Accept-Encoding') ?? '';
-        
+
         // Create a hash of all identifying information
         $identifier = sprintf(
             '%s|%s|%s|%s',
@@ -442,31 +452,31 @@ class FrontendController extends Controller
             $acceptLanguage,
             $acceptEncoding
         );
-        
+
         // Return SHA256 hash for privacy and consistent length
         return hash('sha256', $identifier);
     }
 
     /**
-     * API endpoint to analyze text for AI detection
+     * API endpoint to analyze text for AI detection.
      */
     public function analyzeAiText(Request $request)
     {
         $request->validate([
-            'text' => 'required|string|min:80|max:50000'
+            'text' => 'required|string|min:80|max:50000',
         ]);
 
         $text = $request->input('text');
-        
+
         // Count words to ensure minimum
         $wordCount = str_word_count($text);
         if ($wordCount < 80) {
             return response()->json([
                 'error' => true,
-                'message' => 'Text too short for accurate analysis. Please provide at least 80 words.'
+                'message' => 'Text too short for accurate analysis. Please provide at least 80 words.',
             ], 400);
         }
-        
+
         // Log API usage
         activity()
             ->causedBy(auth()->user() ?? null)
@@ -478,24 +488,24 @@ class FrontendController extends Controller
                 'user_agent' => $request->userAgent(),
             ])
             ->log('AI Text Analysis performed');
-        
+
         $detector = new AiTextDetectorService();
         $result = $detector->analyzeText($text);
-        
+
         return response()->json($result);
     }
 
     /**
-     * API endpoint to humanize AI-generated text
+     * API endpoint to humanize AI-generated text.
      */
     public function humanizeAiText(Request $request)
     {
         $request->validate([
-            'text' => 'required|string|min:10|max:50000'
+            'text' => 'required|string|min:10|max:50000',
         ]);
 
         $text = $request->input('text');
-        
+
         // Log API usage
         activity()
             ->causedBy(auth()->user() ?? null)
@@ -506,10 +516,10 @@ class FrontendController extends Controller
                 'user_agent' => $request->userAgent(),
             ])
             ->log('AI Text Humanization performed');
-        
+
         $detector = new AiTextDetectorService();
         $result = $detector->humanizeText($text);
-        
+
         return response()->json($result);
     }
 }

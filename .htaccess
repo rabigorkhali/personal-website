@@ -9,8 +9,7 @@ DirectoryIndex index.php
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     
     # Don't rewrite if the request is already for the public directory
-    RewriteCond %{REQUEST_URI} ^/personal-website/public/ [OR]
-    RewriteCond %{REQUEST_URI} ^/public/
+    RewriteCond %{REQUEST_URI} ^/personal-website/public/
     RewriteRule ^ - [L]
     
     # Don't rewrite if the request is for an actual file that exists in the current directory
@@ -21,7 +20,13 @@ DirectoryIndex index.php
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
     
+    # Don't rewrite if the request is for the public directory itself
+    RewriteCond %{REQUEST_URI} ^/personal-website/public$
+    RewriteRule ^ - [L]
+    
     # Rewrite everything else to public directory
     # This will rewrite /personal-website/free-ai-text-detector to /personal-website/public/free-ai-text-detector
-    RewriteRule ^(.*)$ /personal-website/public/$1 [L,QSA]
+    # Use %1 to reference the captured group from RewriteCond
+    RewriteCond %{REQUEST_URI} ^/personal-website/(.*)$
+    RewriteRule ^.*$ /personal-website/public/%1 [L,QSA]
 </IfModule>
