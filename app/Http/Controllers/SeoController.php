@@ -56,6 +56,32 @@ class SeoController extends Controller
                 ]
             ],
             [
+                'loc' => $seoConfig['site']['url'] . '/internet-calculator-hub',
+                'lastmod' => date('Y-m-d'),
+                'changefreq' => 'weekly',
+                'priority' => '0.9',
+                'images' => [
+                    [
+                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
+                        'title' => 'Internet Calculator Hub - Salary Tax, VAT, BMI, SIP & More',
+                        'caption' => 'Free online calculators for salary tax, VAT, inflation, BMI, pregnancy, age, SIP, compound interest, and carbon footprint.'
+                    ]
+                ]
+            ],
+            [
+                'loc' => $seoConfig['site']['url'] . '/fun-viral-tools',
+                'lastmod' => date('Y-m-d'),
+                'changefreq' => 'weekly',
+                'priority' => '0.9',
+                'images' => [
+                    [
+                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
+                        'title' => 'Fun Viral Tools - Website Age, Startup Roast, Color Palette & More',
+                        'caption' => 'Viral web tools: how old does your website look, startup roast, first impression test, logo similarity, font finder, color palette, and more.'
+                    ]
+                ]
+            ],
+            [
                 'loc' => $seoConfig['site']['url'] . '#about',
                 'lastmod' => date('Y-m-d'),
                 'changefreq' => 'monthly',

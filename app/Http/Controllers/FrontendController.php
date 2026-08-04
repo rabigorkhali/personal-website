@@ -13,6 +13,7 @@ use App\Models\Slider;
 use App\Models\Team;
 use App\Models\Testimonial;
 use App\Services\AiTextDetectorService;
+use App\Services\FunViralToolsService;
 use App\Services\WebsiteAnalyzerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -594,6 +595,101 @@ class FrontendController extends Controller
 
         $analyzer = new WebsiteAnalyzerService();
         $result = $analyzer->analyze($url);
+
+        return response()->json($result, !empty($result['error']) ? 422 : 200);
+    }
+
+    /**
+     * Display the Internet Calculator Hub page.
+     */
+    public function calculatorHub()
+    {
+        try {
+            if (function_exists('activity')) {
+                activity()
+                    ->causedBy(auth()->user() ?? null)
+                    ->withProperties([
+                        'page' => 'internet-calculator-hub',
+                        'url' => request()->fullUrl(),
+                        'ip' => request()->ip(),
+                        'user_agent' => request()->userAgent(),
+                    ])
+                    ->log('Viewed Internet Calculator Hub');
+            }
+        } catch (\Exception $e) {
+            \Log::error('Failed to log calculator hub activity: '.$e->getMessage());
+        }
+
+        return view('frontend.calculator-hub');
+    }
+
+    /**
+     * Display Fun Viral Tools hub.
+     */
+    public function funViralTools()
+    {
+        try {
+            if (function_exists('activity')) {
+                activity()
+                    ->causedBy(auth()->user() ?? null)
+                    ->withProperties([
+                        'page' => 'fun-viral-tools',
+                        'url' => request()->fullUrl(),
+                        'ip' => request()->ip(),
+                    ])
+                    ->log('Viewed Fun Viral Tools');
+            }
+        } catch (\Exception $e) {
+            \Log::error('Failed to log fun viral tools: '.$e->getMessage());
+        }
+
+        return view('frontend.fun-viral-tools');
+    }
+
+    /**
+     * Rate-limited API dispatcher for fun viral URL/name tools.
+     */
+    public function funViralApi(Request $request, string $tool)
+    {
+        $allowed = [
+            'website-age',
+            'startup-roast',
+            'slow',
+            'pricing',
+            'time-machine',
+            'business-name',
+        ];
+        if (!in_array($tool, $allowed, true)) {
+            return response()->json(['error' => true, 'message' => 'Unknown tool.'], 404);
+        }
+
+        $cacheKey = 'fun_viral_'.md5($this->getDeviceIdentifier());
+        $recent = Cache::get($cacheKey, 0);
+        if ($recent >= 20) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Rate limit reached. Please wait a few minutes.',
+            ], 429);
+        }
+        Cache::put($cacheKey, $recent + 1, now()->addMinutes(10));
+
+        $service = new FunViralToolsService();
+
+        if ($tool === 'business-name') {
+            $request->validate(['name' => 'required|string|max:80']);
+            $result = $service->evaluateBusinessName($request->input('name'));
+        } else {
+            $request->validate(['url' => 'required|string|max:500']);
+            $url = $request->input('url');
+            $result = match ($tool) {
+                'website-age' => $service->websiteAge($url),
+                'startup-roast' => $service->startupRoast($url),
+                'slow' => $service->slowDiagnosis($url),
+                'pricing' => $service->pricingAnalyzer($url),
+                'time-machine' => $service->timeMachine($url),
+                default => ['error' => true, 'message' => 'Unknown tool.'],
+            };
+        }
 
         return response()->json($result, !empty($result['error']) ? 422 : 200);
     }

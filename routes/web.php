@@ -50,6 +50,9 @@ Route::post('/api/free-analyze-ai-text', [FrontendController::class, 'analyzeAiT
 Route::post('/api/free-humanize-ai-text', [FrontendController::class, 'humanizeAiText'])->name('api.humanize-ai-text');
 Route::get('/free-website-analyzer', [FrontendController::class, 'websiteAnalyzer'])->name('frontend.website-analyzer');
 Route::post('/api/free-analyze-website', [FrontendController::class, 'analyzeWebsite'])->name('api.analyze-website');
+Route::get('/internet-calculator-hub', [FrontendController::class, 'calculatorHub'])->name('frontend.calculator-hub');
+Route::get('/fun-viral-tools', [FrontendController::class, 'funViralTools'])->name('frontend.fun-viral-tools');
+Route::post('/api/fun-viral/{tool}', [FrontendController::class, 'funViralApi'])->name('api.fun-viral');
 
 // SEO Routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
