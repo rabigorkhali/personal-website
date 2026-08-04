@@ -43,6 +43,19 @@ class SeoController extends Controller
                 ]
             ],
             [
+                'loc' => $seoConfig['site']['url'] . '/free-website-analyzer',
+                'lastmod' => date('Y-m-d'),
+                'changefreq' => 'daily',
+                'priority' => '0.95',
+                'images' => [
+                    [
+                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
+                        'title' => 'Free Website Audit & Analyzer | Free Website Performance Checker',
+                        'caption' => 'Free website audit, free website analyse, and free website performance checker for SEO, mobile, meta tags, and speed.'
+                    ]
+                ]
+            ],
+            [
                 'loc' => $seoConfig['site']['url'] . '#about',
                 'lastmod' => date('Y-m-d'),
                 'changefreq' => 'monthly',

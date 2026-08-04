@@ -48,6 +48,8 @@ Route::get('/games', [FrontendController::class, 'games'])->name('frontend.games
 Route::get('/free-ai-text-detector', [FrontendController::class, 'aiTextDetector'])->name('frontend.ai-text-detector');
 Route::post('/api/free-analyze-ai-text', [FrontendController::class, 'analyzeAiText'])->name('api.analyze-ai-text');
 Route::post('/api/free-humanize-ai-text', [FrontendController::class, 'humanizeAiText'])->name('api.humanize-ai-text');
+Route::get('/free-website-analyzer', [FrontendController::class, 'websiteAnalyzer'])->name('frontend.website-analyzer');
+Route::post('/api/free-analyze-website', [FrontendController::class, 'analyzeWebsite'])->name('api.analyze-website');
 
 // SEO Routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');

@@ -13,6 +13,7 @@ use App\Models\Slider;
 use App\Models\Team;
 use App\Models\Testimonial;
 use App\Services\AiTextDetectorService;
+use App\Services\WebsiteAnalyzerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
@@ -521,5 +522,79 @@ class FrontendController extends Controller
         $result = $detector->humanizeText($text);
 
         return response()->json($result);
+    }
+
+    /**
+     * Display the Free Website Analyzer page.
+     */
+    public function websiteAnalyzer()
+    {
+        try {
+            $this->incrementPageView('website_analyzer_views');
+        } catch (\Exception $e) {
+            \Log::error('Failed to increment website analyzer page view: '.$e->getMessage());
+        }
+
+        try {
+            if (function_exists('activity')) {
+                activity()
+                    ->causedBy(auth()->user() ?? null)
+                    ->withProperties([
+                        'page' => 'free-website-analyzer',
+                        'url' => request()->fullUrl(),
+                        'ip' => request()->ip(),
+                        'user_agent' => request()->userAgent(),
+                        'referer' => request()->header('referer'),
+                    ])
+                    ->log('Viewed Free Website Analyzer page');
+            }
+        } catch (\Exception $e) {
+            \Log::error('Failed to log website analyzer activity: '.$e->getMessage());
+        }
+
+        return view('frontend.website-analyzer');
+    }
+
+    /**
+     * API endpoint to analyze a website for SEO & technical health.
+     */
+    public function analyzeWebsite(Request $request)
+    {
+        $request->validate([
+            'url' => 'required|string|max:500',
+        ]);
+
+        $url = $request->input('url');
+
+        $cacheKey = 'website_analyze_'.md5($this->getDeviceIdentifier());
+        $recent = Cache::get($cacheKey, 0);
+        if ($recent >= 8) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Rate limit reached. Please wait a few minutes before analyzing more domains.',
+            ], 429);
+        }
+        Cache::put($cacheKey, $recent + 1, now()->addMinutes(10));
+
+        try {
+            if (function_exists('activity')) {
+                activity()
+                    ->causedBy(auth()->user() ?? null)
+                    ->withProperties([
+                        'action' => 'analyze_website',
+                        'url' => $url,
+                        'ip' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                    ])
+                    ->log('Website SEO analysis performed');
+            }
+        } catch (\Exception $e) {
+            // ignore logging failures
+        }
+
+        $analyzer = new WebsiteAnalyzerService();
+        $result = $analyzer->analyze($url);
+
+        return response()->json($result, !empty($result['error']) ? 422 : 200);
     }
 }

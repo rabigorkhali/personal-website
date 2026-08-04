@@ -6,7 +6,7 @@
     RewriteEngine On
 
     # Enforce HTTPS except on local development hosts
-    RewriteCond %{HTTPS} !=on [OR]
+    RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteCond %{HTTP_HOST} !^localhost$ [NC]
     RewriteCond %{HTTP_HOST} !^127\.0\.0\.1$ [NC]
@@ -30,6 +30,7 @@
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteCond %{REQUEST_URI} !^/$
     RewriteRule ^ %1 [L,R=301]
 
     # Send Requests To Front Controller...

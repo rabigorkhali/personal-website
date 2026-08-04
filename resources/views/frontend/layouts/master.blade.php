@@ -173,33 +173,17 @@
     <nav id="navmenu" class="navmenu">
       <ul>
         @php
-          $hasAi = str_contains(request()->url(), 'ai');
+          $isToolPage = str_contains(request()->url(), 'ai') || str_contains(request()->url(), 'website-analyzer');
           $baseUrl = url('/');
         @endphp
-        <li><a href="{{ $hasAi ? $baseUrl . '#home' : '#home' }}" class="active"><i class="bi bi-house navicon"></i>Home</a></li>
-        <li><a href="{{ $hasAi ? $baseUrl . '#about' : '#about' }}"><i class="bi bi-person navicon"></i> About</a></li>
-        <li><a href="{{ $hasAi ? $baseUrl . '#resume' : '#resume' }}"><i class="bi bi-file-earmark-text navicon"></i> Resume</a></li>
-        <li><a href="{{ $hasAi ? $baseUrl . '#projects' : '#projects' }}"><i class="bi bi-images navicon"></i> Portfolio</a></li>
-        <li><a href="{{ $hasAi ? $baseUrl . '#games' : '#games' }}"><i class="bi bi-controller navicon"></i> Games</a></li>
-        <li><a href="{{ route('frontend.ai-text-detector') }}" target="_blank"><i class="bi bi-robot navicon"></i> AI Text Detector</a></li>
-        {{-- <li class="dropdown"><a href="#"><i class="bi bi-menu-button navicon"></i> <span>Dropdown</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
-          <ul>
-            <li><a href="#">Dropdown 1</a></li>
-            <li class="dropdown"><a href="#"><span>Deep Dropdown</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
-              <ul>
-                <li><a href="#">Deep Dropdown 1</a></li>
-                <li><a href="#">Deep Dropdown 2</a></li>
-                <li><a href="#">Deep Dropdown 3</a></li>
-                <li><a href="#">Deep Dropdown 4</a></li>
-                <li><a href="#">Deep Dropdown 5</a></li>
-              </ul>
-            </li>
-            <li><a href="#">Dropdown 2</a></li>
-            <li><a href="#">Dropdown 3</a></li>
-            <li><a href="#">Dropdown 4</a></li>
-          </ul>
-        </li> --}}
-        <li><a href="{{ $hasAi ? $baseUrl . '#contact' : '#contact' }}"><i class="bi bi-envelope navicon"></i> Contact</a></li>
+        <li><a href="{{ $isToolPage ? $baseUrl . '#home' : '#home' }}" class="{{ request()->routeIs('frontend.home') ? 'active' : '' }}"><i class="bi bi-house navicon"></i>Home</a></li>
+        <li><a href="{{ $isToolPage ? $baseUrl . '#about' : '#about' }}"><i class="bi bi-person navicon"></i> About</a></li>
+        <li><a href="{{ $isToolPage ? $baseUrl . '#resume' : '#resume' }}"><i class="bi bi-file-earmark-text navicon"></i> Resume</a></li>
+        <li><a href="{{ $isToolPage ? $baseUrl . '#projects' : '#projects' }}"><i class="bi bi-images navicon"></i> Portfolio</a></li>
+        <li><a href="{{ $isToolPage ? $baseUrl . '#games' : '#games' }}"><i class="bi bi-controller navicon"></i> Games</a></li>
+        <li><a href="{{ route('frontend.ai-text-detector') }}" class="{{ request()->routeIs('frontend.ai-text-detector') ? 'active' : '' }}"><i class="bi bi-robot navicon"></i> AI Text Detector</a></li>
+        <li><a href="{{ route('frontend.website-analyzer') }}" class="{{ request()->routeIs('frontend.website-analyzer') ? 'active' : '' }}"><i class="bi bi-graph-up-arrow navicon"></i> Free Website Audit</a></li>
+        <li><a href="{{ $isToolPage ? $baseUrl . '#contact' : '#contact' }}"><i class="bi bi-envelope navicon"></i> Contact</a></li>
       </ul>
     </nav>
 
