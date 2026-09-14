@@ -34,3 +34,6 @@ yarn-error.log
 /sitemap_page.xml
 /sitemap_service.xml
 /sitemap.xml
+
+# Never commit SSH keys
+.ssh/
