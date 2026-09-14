@@ -176,7 +176,8 @@
           $isToolPage = str_contains(request()->url(), 'ai')
             || str_contains(request()->url(), 'website-analyzer')
             || str_contains(request()->url(), 'calculator-hub')
-            || str_contains(request()->url(), 'fun-viral');
+            || str_contains(request()->url(), 'fun-viral')
+            || str_contains(request()->url(), 'file-converter');
           $baseUrl = url('/');
         @endphp
         <li><a href="{{ $isToolPage ? $baseUrl . '#home' : '#home' }}" class="{{ request()->routeIs('frontend.home') ? 'active' : '' }}"><i class="bi bi-house navicon"></i>Home</a></li>
@@ -186,6 +187,7 @@
         <li><a href="{{ $isToolPage ? $baseUrl . '#games' : '#games' }}"><i class="bi bi-controller navicon"></i> Games</a></li>
         <li><a href="{{ route('frontend.ai-text-detector') }}" class="{{ request()->routeIs('frontend.ai-text-detector') ? 'active' : '' }}"><i class="bi bi-robot navicon"></i> AI Text Detector</a></li>
         <li><a href="{{ route('frontend.website-analyzer') }}" class="{{ request()->routeIs('frontend.website-analyzer') ? 'active' : '' }}"><i class="bi bi-graph-up-arrow navicon"></i> Free Website Audit</a></li>
+        <li><a href="{{ route('frontend.file-converter') }}" class="{{ request()->routeIs('frontend.file-converter') ? 'active' : '' }}"><i class="bi bi-arrow-left-right navicon"></i> File Converter</a></li>
         <li><a href="{{ route('frontend.calculator-hub') }}" class="{{ request()->routeIs('frontend.calculator-hub') ? 'active' : '' }}"><i class="bi bi-calculator navicon"></i> Calculator Hub</a></li>
         <li><a href="{{ route('frontend.fun-viral-tools') }}" class="{{ request()->routeIs('frontend.fun-viral-tools') ? 'active' : '' }}"><i class="bi bi-stars navicon"></i> Fun Viral Tools</a></li>
         <li><a href="{{ $isToolPage ? $baseUrl . '#contact' : '#contact' }}"><i class="bi bi-envelope navicon"></i> Contact</a></li>

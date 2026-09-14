@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <sitemap>
+        <loc>https://rabigorkhali.com.np/sitemap_tools.xml</loc>
+            <lastmod>2026-09-14T11:58:13+00:00</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://rabigorkhali.com.np/sitemap_page.xml</loc>
+            <lastmod>2026-09-14T11:58:13+00:00</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://rabigorkhali.com.np/sitemap_post.xml</loc>
+            <lastmod>2026-09-14T11:58:13+00:00</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://rabigorkhali.com.np/sitemap_course.xml</loc>
+            <lastmod>2026-09-14T11:58:13+00:00</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://rabigorkhali.com.np/sitemap_service.xml</loc>
+            <lastmod>2026-09-14T11:58:13+00:00</lastmod>
+    </sitemap>
+</sitemapindex>

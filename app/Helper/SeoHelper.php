@@ -682,4 +682,71 @@ class SeoHelper
 
         return self::generateFaqSchema($faqs);
     }
+
+    /**
+     * Public frontend URLs that should appear in sitemap.xml for SEO / AI discovery.
+     *
+     * @return list<array{path:string,priority:float,changefreq:string,title?:string}>
+     */
+    public static function frontendSeoUrls(): array
+    {
+        return [
+            [
+                'path' => '/',
+                'priority' => 1.0,
+                'changefreq' => 'daily',
+                'title' => 'Home',
+            ],
+            [
+                'path' => '/free-file-converter',
+                'priority' => 0.98,
+                'changefreq' => 'daily',
+                'title' => 'Free PDF to Word / Word to PDF / Image Converter',
+            ],
+            [
+                'path' => '/free-ai-text-detector',
+                'priority' => 0.95,
+                'changefreq' => 'daily',
+                'title' => 'Free AI Text Detector',
+            ],
+            [
+                'path' => '/free-website-analyzer',
+                'priority' => 0.95,
+                'changefreq' => 'daily',
+                'title' => 'Free Website Audit & Analyzer',
+            ],
+            [
+                'path' => '/internet-calculator-hub',
+                'priority' => 0.9,
+                'changefreq' => 'weekly',
+                'title' => 'Internet Calculator Hub',
+            ],
+            [
+                'path' => '/fun-viral-tools',
+                'priority' => 0.9,
+                'changefreq' => 'weekly',
+                'title' => 'Fun Viral Tools',
+            ],
+            [
+                'path' => '/games',
+                'priority' => 0.8,
+                'changefreq' => 'weekly',
+                'title' => 'Games',
+            ],
+        ];
+    }
+
+    /**
+     * Absolute base URL for sitemap generation (never localhost in production files).
+     */
+    public static function sitemapBaseUrl(): string
+    {
+        $configured = rtrim((string) config('seo.site.url', config('app.url')), '/');
+
+        if ($configured === '' || str_contains($configured, 'localhost') || str_contains($configured, '127.0.0.1')) {
+            return 'https://rabigorkhali.com.np';
+        }
+
+        return $configured;
+    }
 }

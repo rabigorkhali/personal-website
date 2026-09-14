@@ -26,6 +26,7 @@ use App\Http\Controllers\System\EmailController;
 use App\Http\Controllers\System\SmsController;
 use App\Http\Controllers\FrontendController;
 use App\Http\Controllers\SeoController;
+use App\Http\Controllers\FileConverterController;
 
 //Route::get('/', function () {
 //    return view('index');
@@ -53,6 +54,8 @@ Route::post('/api/free-analyze-website', [FrontendController::class, 'analyzeWeb
 Route::get('/internet-calculator-hub', [FrontendController::class, 'calculatorHub'])->name('frontend.calculator-hub');
 Route::get('/fun-viral-tools', [FrontendController::class, 'funViralTools'])->name('frontend.fun-viral-tools');
 Route::post('/api/fun-viral/{tool}', [FrontendController::class, 'funViralApi'])->name('api.fun-viral');
+Route::get('/free-file-converter', [FileConverterController::class, 'index'])->name('frontend.file-converter');
+Route::post('/api/free-file-converter', [FileConverterController::class, 'convert'])->name('api.file-converter');
 
 // SEO Routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');

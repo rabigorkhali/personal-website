@@ -13,7 +13,9 @@
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
     # Canonical host redirect (prefer rabigorkhali.com.np)
+    # Allow flood-nepal subdomain to serve its own Laravel domain routes
     RewriteCond %{HTTP_HOST} !^rabigorkhali\.com\.np$ [NC]
+    RewriteCond %{HTTP_HOST} !^flood-nepal\.rabigorkhali\.com\.np$ [NC]
     RewriteCond %{HTTP_HOST} !^localhost$ [NC]
     RewriteCond %{HTTP_HOST} !^127\.0\.0\.1$ [NC]
     RewriteRule ^ https://rabigorkhali.com.np%{REQUEST_URI} [L,R=301]

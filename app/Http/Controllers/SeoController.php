@@ -13,105 +13,37 @@ class SeoController extends Controller
      */
     public function sitemap()
     {
+        // Prefer the backend-generated static sitemap when present
+        $static = public_path('sitemap.xml');
+        if (is_file($static)) {
+            return response(file_get_contents($static), 200)
+                ->header('Content-Type', 'application/xml')
+                ->header('Cache-Control', 'public, max-age=3600');
+        }
+
+        $baseUrl = \App\Helper\SeoHelper::sitemapBaseUrl();
         $seoConfig = config('seo');
-        
-        $urls = [
-            [
-                'loc' => $seoConfig['site']['url'],
+        $urls = [];
+
+        foreach (\App\Helper\SeoHelper::frontendSeoUrls() as $item) {
+            $loc = $baseUrl.($item['path'] === '/' ? '' : $item['path']);
+            $entry = [
+                'loc' => $loc,
                 'lastmod' => date('Y-m-d'),
-                'changefreq' => 'weekly',
-                'priority' => '1.0',
-                'images' => [
+                'changefreq' => $item['changefreq'],
+                'priority' => (string) $item['priority'],
+            ];
+            if ($item['path'] === '/') {
+                $entry['images'] = [
                     [
-                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
+                        'loc' => $baseUrl.$seoConfig['site']['logo'],
                         'title' => 'Rabi Gorkhali - Senior Backend & GIS Developer',
-                        'caption' => 'Professional profile photo of Rabi Gorkhali'
-                    ]
-                ]
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '/free-ai-text-detector',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'daily',
-                'priority' => '0.95',
-                'images' => [
-                    [
-                        'loc' => $seoConfig['site']['url'] . '/assets/img/ai-text-detector-og.png',
-                        'title' => 'Free AI Text Detector - AI Content Checker & ChatGPT Detector',
-                        'caption' => 'Advanced AI detection tool. Detect ChatGPT, GPT-4, and AI-generated content instantly.'
-                    ]
-                ]
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '/free-website-analyzer',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'daily',
-                'priority' => '0.95',
-                'images' => [
-                    [
-                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
-                        'title' => 'Free Website Audit & Analyzer | Free Website Performance Checker',
-                        'caption' => 'Free website audit, free website analyse, and free website performance checker for SEO, mobile, meta tags, and speed.'
-                    ]
-                ]
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '/internet-calculator-hub',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'weekly',
-                'priority' => '0.9',
-                'images' => [
-                    [
-                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
-                        'title' => 'Internet Calculator Hub - Salary Tax, VAT, BMI, SIP & More',
-                        'caption' => 'Free online calculators for salary tax, VAT, inflation, BMI, pregnancy, age, SIP, compound interest, and carbon footprint.'
-                    ]
-                ]
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '/fun-viral-tools',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'weekly',
-                'priority' => '0.9',
-                'images' => [
-                    [
-                        'loc' => $seoConfig['site']['url'] . $seoConfig['site']['logo'],
-                        'title' => 'Fun Viral Tools - Website Age, Startup Roast, Color Palette & More',
-                        'caption' => 'Viral web tools: how old does your website look, startup roast, first impression test, logo similarity, font finder, color palette, and more.'
-                    ]
-                ]
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '#about',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'monthly',
-                'priority' => '0.9'
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '#skills',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'monthly',
-                'priority' => '0.8'
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '#resume',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'monthly',
-                'priority' => '0.8'
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '#projects',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'weekly',
-                'priority' => '0.9'
-            ],
-            [
-                'loc' => $seoConfig['site']['url'] . '#contact',
-                'lastmod' => date('Y-m-d'),
-                'changefreq' => 'monthly',
-                'priority' => '0.8'
-            ]
-        ];
+                        'caption' => 'Professional profile photo of Rabi Gorkhali',
+                    ],
+                ];
+            }
+            $urls[] = $entry;
+        }
 
         // Add project URLs
         foreach ($seoConfig['projects'] as $project) {
@@ -120,29 +52,17 @@ class SeoController extends Controller
                     'loc' => $project['url'],
                     'lastmod' => date('Y-m-d'),
                     'changefreq' => 'monthly',
-                    'priority' => '0.7'
-                ];
-            }
-        }
-
-        // Add social media profiles
-        foreach ($seoConfig['site']['social'] as $platform => $url) {
-            if ($platform !== 'website') {
-                $urls[] = [
-                    'loc' => $url,
-                    'lastmod' => date('Y-m-d'),
-                    'changefreq' => 'monthly',
-                    'priority' => '0.5'
+                    'priority' => '0.7',
                 ];
             }
         }
 
         $xml = $this->generateSitemapXml($urls);
-        
+
         return response($xml, 200)
             ->header('Content-Type', 'application/xml')
-            ->header('Cache-Control', 'public, max-age=3600') // Cache for 1 hour
-            ->header('X-Robots-Tag', 'noindex'); // Don't index sitemap itself
+            ->header('Cache-Control', 'public, max-age=3600')
+            ->header('X-Robots-Tag', 'noindex');
     }
 
     /**
@@ -170,6 +90,12 @@ class SeoController extends Controller
         }
         if (file_exists(public_path('sitemap_post.xml'))) {
             $robots .= "Sitemap: {$baseUrl}/sitemap_post.xml\n";
+        }
+        if (file_exists(public_path('sitemap_tools.xml'))) {
+            $robots .= "Sitemap: {$baseUrl}/sitemap_tools.xml\n";
+        }
+        if (file_exists(public_path('sitemap_index.xml'))) {
+            $robots .= "Sitemap: {$baseUrl}/sitemap_index.xml\n";
         }
         $robots .= "\n";
         
@@ -246,6 +172,16 @@ class SeoController extends Controller
         $robots .= "User-agent: Bingbot\n";
         $robots .= "Allow: /\n";
         $robots .= "Crawl-delay: 1\n\n";
+
+        // Allow major AI / LLM crawlers to index public tool pages
+        $robots .= "# AI and LLM crawlers — allow indexing of public tools\n";
+        foreach (['GPTBot', 'ChatGPT-User', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'PerplexityBot', 'Applebot-Extended', 'Bytespider', 'CCBot', 'cohere-ai'] as $bot) {
+            $robots .= "User-agent: {$bot}\n";
+            $robots .= "Allow: /\n";
+            $robots .= "Allow: /free-file-converter\n";
+            $robots .= "Allow: /free-ai-text-detector\n";
+            $robots .= "Allow: /free-website-analyzer\n\n";
+        }
         
         // Block bad bots (optional - uncomment if needed)
         $robots .= "# Block known bad bots (uncomment if needed)\n";

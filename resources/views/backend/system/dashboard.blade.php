@@ -5,7 +5,7 @@
         @include('backend.system.partials.errors')
         <div class="row justify-content-center">
             <div class="col-md-2 mb-2">
-                <a href="{{ route('generateSitemap') }}" class="btn btn-primary w-100">Generate Sitemap</a>
+                <a href="{{ route('generateSitemap') }}" class="btn btn-primary w-100 waves-effect waves-light">Generate Sitemap</a>
             </div>
 
             @if(hasPermission('/backup-database','get'))

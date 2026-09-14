@@ -2,9 +2,11 @@ User-agent: *
 Allow: /
 
 # Sitemaps
-Sitemap: {{ config('seo.site.url') }}/sitemap.xml
-Sitemap: {{ config('seo.site.url') }}/sitemap_page.xml
-Sitemap: {{ config('seo.site.url') }}/sitemap_post.xml
+Sitemap: https://rabigorkhali.com.np/sitemap.xml
+Sitemap: https://rabigorkhali.com.np/sitemap_tools.xml
+Sitemap: https://rabigorkhali.com.np/sitemap_page.xml
+Sitemap: https://rabigorkhali.com.np/sitemap_post.xml
+Sitemap: https://rabigorkhali.com.np/sitemap_index.xml
 
 # Crawl-delay for respectful crawling
 Crawl-delay: 1
@@ -14,6 +16,7 @@ Disallow: /admin/
 Disallow: /admin
 Disallow: /login
 Disallow: /password/
+Disallow: /system/
 Disallow: /storage/
 Disallow: /vendor/
 Disallow: /bootstrap/cache/
@@ -24,13 +27,33 @@ Disallow: /tests/
 Disallow: /.env
 Disallow: /.git/
 Disallow: /node_modules/
-Disallow: /public/storage/
-Disallow: /public/uploads/
 
-# Allow important files
-Allow: /public/assets/
-Allow: /public/theme/
-Allow: /public/frontend/
+# Google
+User-agent: Googlebot
+Allow: /
+Crawl-delay: 0
 
-# Host declaration
-Host: {{ config('seo.site.url') }}
+# AI / LLM crawlers
+User-agent: GPTBot
+Allow: /
+Allow: /free-file-converter
+Allow: /free-ai-text-detector
+Allow: /free-website-analyzer
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+# Preferred domain
+Host: https://rabigorkhali.com.np
