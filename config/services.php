@@ -40,4 +40,14 @@ return [
         'secret_key' => env('NOCAPTCHA_SECRET'),
     ],
 
+    'pollinations' => [
+        'key' => env('POLLINATIONS_API_KEY'),
+    ],
+
+    'youtube' => [
+        'client_id' => env('YOUTUBE_CLIENT_ID'),
+        'client_secret' => env('YOUTUBE_CLIENT_SECRET'),
+        'redirect' => env('YOUTUBE_REDIRECT_URI'),
+    ],
+
 ];

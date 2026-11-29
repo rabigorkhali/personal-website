@@ -26,6 +26,7 @@ $sliderUrl = '/sliders';
 $newsletterSubscriptionUrl = '/newsletter-subscriptions';
 $emailUrl = '/emails';
 $smsUrl = '/sms';
+$aiVideosUrl = '/ai-videos';
 
 return [
     // routes entered in this array are accessible by any user no matter what role is given
@@ -96,6 +97,38 @@ return [
                         'method' => $getMethod,
                     ],
                 ]
+            ],
+        ],
+        // AI VIDEOS
+        [
+            'name' => 'AI Videos',
+            'icon' => "<i class='fa fa-video'></i>",
+            'hasSubmodules' => false,
+            'route' => $aiVideosUrl,
+            'routeIndexName' => 'ai-videos.index',
+            'routeName' => 'ai-videos',
+            'permissions' => [
+                [
+                    'name' => 'View AI Videos',
+                    'route' => [
+                        'url' => $aiVideosUrl,
+                        'method' => $getMethod,
+                    ],
+                ],
+                [
+                    'name' => 'Generate AI Video',
+                    'route' => [
+                        'url' => '/ai-video/generate',
+                        'method' => $postMethod,
+                    ],
+                ],
+                [
+                    'name' => 'Connect YouTube',
+                    'route' => [
+                        'url' => '/youtube/connect',
+                        'method' => $getMethod,
+                    ],
+                ],
             ],
         ],
 

@@ -1,0 +1,357 @@
+@extends('backend.system.layouts.master')
+
+@section('content')
+    <div class="container-xxl">
+        @include('backend.system.partials.errors')
+
+        @if (session('status'))
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                {{ session('status') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                {{ session('error') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+
+        <div class="row justify-content-center">
+            <div class="col-md-11">
+                <div class="card mb-4">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <strong>AI Filmy News &amp; YouTube Auto-Poster (Free)</strong>
+                            <div class="small text-muted">Generate Bollywood &amp; Hollywood videos (Box Office, Upcoming Movies, Top 10, Actor Biographies) and auto-post to YouTube.</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            @if($youtubeChannel)
+                                <span class="badge bg-success">
+                                    Connected: {{ $youtubeChannel->channel_title }}
+                                </span>
+                                <form action="{{ route('youtube.disconnect') }}" method="POST" class="d-inline" onsubmit="return confirm('Disconnect YouTube channel?');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Disconnect</button>
+                                </form>
+                            @else
+                                <a href="{{ route('youtube.connect') }}" class="btn btn-sm btn-danger">
+                                    Connect YouTube Channel
+                                </a>
+                            @endif
+                            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#aiVideoModal">
+                                + Generate AI Video
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        @if(!$youtubeConfigured)
+                            <div class="alert alert-info mb-3">
+                                <strong>One-time YouTube API Setup:</strong> Add <code>YOUTUBE_CLIENT_ID</code> and <code>YOUTUBE_CLIENT_SECRET</code> to your <code>.env</code> file (Google Cloud Console &rarr; YouTube Data API v3 &rarr; OAuth 2.0 Web Client) with Authorized Redirect URI:
+                                <code>{{ route('youtube.callback') }}</code>. Video generation works immediately even before connecting YouTube!
+                            </div>
+                        @endif
+
+                        <div class="table-responsive">
+                            <form id="bulkDeleteForm" action="{{ route('ai-video.bulk-delete') }}" method="POST" onsubmit="return confirm('Delete selected video(s) from database AND YouTube?');">
+                                @csrf
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <button type="submit" class="btn btn-sm btn-danger" id="bulkDeleteBtn" disabled>
+                                        Delete Selected (0)
+                                    </button>
+                                </div>
+                                <table class="table table-sm align-middle mb-0" id="aiVideosTable">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 36px;">
+                                                <input type="checkbox" class="form-check-input" id="selectAllVideos" title="Select All">
+                                            </th>
+                                            <th>Title / Topic</th>
+                                            <th>Category</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="aiVideosBody">
+                                        @forelse($aiVideos as $video)
+                                            <tr>
+                                                <td>
+                                                    <input type="checkbox" class="form-check-input video-checkbox" name="ids[]" value="{{ $video->id }}">
+                                                </td>
+                                                <td>
+                                                    <div class="fw-semibold">{{ $video->title ?: ucfirst(str_replace('_', ' ', $video->genre)) . ' AI Video' }}</div>
+                                                    @if($video->topic)
+                                                        <div class="small text-muted">{{ $video->topic }}</div>
+                                                    @endif
+                                                    @if($video->error_message)
+                                                        <div class="small text-danger">{{ $video->error_message }}</div>
+                                                    @endif
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-secondary text-uppercase">{{ str_replace('_', ' ', $video->genre) }}</span>
+                                                    <span class="badge bg-light text-dark">{{ $video->format }}</span>
+                                                </td>
+                                                <td>
+                                                    @if($video->status === 'completed')
+                                                        <span class="badge bg-success">Completed</span>
+                                                    @elseif($video->status === 'failed')
+                                                        <span class="badge bg-danger">Failed</span>
+                                                    @else
+                                                        <span class="badge bg-warning text-dark">{{ ucfirst($video->status) }}</span>
+                                                    @endif
+                                                    <div class="small text-muted">{{ $video->progress_message }}</div>
+                                                </td>
+                                                <td class="text-nowrap">
+                                                    @if($video->youtube_url)
+                                                        <a href="{{ $video->youtube_url }}" target="_blank" class="btn btn-sm btn-danger">Watch on YouTube</a>
+                                                    @elseif($video->video_path && $youtubeChannel)
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="submitSingleUpload('{{ route('ai-video.upload', $video->id) }}')">Post to YouTube</button>
+                                                    @endif
+
+                                                    @if($video->video_path)
+                                                        <a href="{{ route('ai-video.download', $video->id) }}" class="btn btn-sm btn-outline-primary">Download MP4</a>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="5" class="text-center text-muted py-3">
+                                                    No AI videos generated yet. Click <strong>+ Generate AI Video</strong> above to create your first one!
+                                                </td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generate AI Video Modal -->
+    <div class="modal fade" id="aiVideoModal" tabindex="-1" aria-labelledby="aiVideoModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="aiVideoForm" action="{{ route('ai-video.generate') }}" method="POST" class="modal-content">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="aiVideoModalLabel">Generate Free AI Video</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Select Category</label>
+                        <div class="d-flex flex-wrap gap-2" id="genreButtons">
+                            @foreach([
+                                'box_office' => 'Box Office Collection',
+                                'upcoming_movies' => 'Upcoming Movies',
+                                'top_10_movies' => 'Top 10 Movies',
+                                'actor_biography' => 'Actor Biography',
+                                'filmy_news' => 'Filmy News',
+                            ] as $key => $label)
+                                <input type="radio" class="btn-check" name="genre" id="genre_{{ $key }}" value="{{ $key }}" {{ $key === 'box_office' ? 'checked' : '' }}>
+                                <label class="btn btn-outline-primary btn-sm" for="genre_{{ $key }}">{{ $label }}</label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="aiTopic" class="form-label fw-semibold">Topic (Optional)</label>
+                        <input type="text" class="form-control" id="aiTopic" name="topic" maxlength="160" placeholder="e.g. Shah Rukh Khan biography, Top 10 Sci-Fi movies, Today Box Office...">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="aiScript" class="form-label fw-semibold">Video Prompt / Instructions (Optional)</label>
+                        <textarea class="form-control" id="aiScript" name="custom_script" rows="4" maxlength="20000" placeholder="Describe everything you want the video to cover (e.g. compare Bollywood vs Hollywood box office, include budgets, records, and top 5 movies)..."></textarea>
+                        <div class="form-text">AI will use this prompt to write a clean, engaging narrated script covering all your points.</div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="aiFormat" class="form-label fw-semibold">Video Format</label>
+                            <select class="form-select" id="aiFormat" name="format">
+                                <option value="landscape" selected>Long video (16:9, ~5-8 min)</option>
+                                <option value="shorts">YouTube Shorts (9:16, ~1 min)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="aiPrivacy" class="form-label fw-semibold">YouTube Privacy</label>
+                            <select class="form-select" id="aiPrivacy" name="privacy">
+                                <option value="public" selected>Public</option>
+                                <option value="unlisted">Unlisted</option>
+                                <option value="private">Private</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" value="1" id="autoUploadCheck" name="auto_upload" checked>
+                        <label class="form-check-label" for="autoUploadCheck">
+                            Automatically post to connected YouTube channel
+                            @if(!$youtubeChannel)
+                                <span class="text-muted small">(connect YouTube first)</span>
+                            @endif
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="aiGenerateBtn">
+                        Generate Video Now
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const statusUrl = @json(route('ai-video.status'));
+            const csrfToken = @json(csrf_token());
+            const youtubeConnected = @json((bool) $youtubeChannel);
+            const tbody = document.getElementById('aiVideosBody');
+            const form = document.getElementById('aiVideoForm');
+            const genBtn = document.getElementById('aiGenerateBtn');
+            const selectAll = document.getElementById('selectAllVideos');
+            const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+            const selectedIds = new Set();
+            let pollTimer = null;
+
+            window.submitSingleUpload = function (url) {
+                const f = document.createElement('form');
+                f.method = 'POST';
+                f.action = url;
+                const tok = document.createElement('input');
+                tok.type = 'hidden';
+                tok.name = '_token';
+                tok.value = csrfToken;
+                f.appendChild(tok);
+                document.body.appendChild(f);
+                f.submit();
+            };
+
+            function syncBulkUi() {
+                const boxes = Array.from(document.querySelectorAll('.video-checkbox'));
+                const checkedCount = boxes.filter(b => b.checked).length;
+                if (bulkDeleteBtn) {
+                    bulkDeleteBtn.disabled = checkedCount === 0;
+                    bulkDeleteBtn.textContent = 'Delete Selected (' + checkedCount + ')';
+                }
+                if (selectAll) {
+                    selectAll.checked = boxes.length > 0 && checkedCount === boxes.length;
+                }
+            }
+
+            if (selectAll) {
+                selectAll.addEventListener('change', function () {
+                    document.querySelectorAll('.video-checkbox').forEach(cb => {
+                        cb.checked = selectAll.checked;
+                        if (cb.checked) selectedIds.add(String(cb.value));
+                        else selectedIds.delete(String(cb.value));
+                    });
+                    syncBulkUi();
+                });
+            }
+
+            tbody.addEventListener('change', function (e) {
+                if (e.target && e.target.classList.contains('video-checkbox')) {
+                    if (e.target.checked) selectedIds.add(String(e.target.value));
+                    else selectedIds.delete(String(e.target.value));
+                    syncBulkUi();
+                }
+            });
+
+            function escapeHtml(str) {
+                if (!str) return '';
+                return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+            }
+
+            function renderVideos(videos) {
+                if (!videos || !videos.length) return;
+                let hasActive = false;
+                tbody.innerHTML = videos.map(v => {
+                    if (v.status === 'queued' || v.status === 'generating' || v.status === 'uploading') {
+                        hasActive = true;
+                    }
+                    const badge = v.status === 'completed'
+                        ? '<span class="badge bg-success">Completed</span>'
+                        : (v.status === 'failed'
+                            ? '<span class="badge bg-danger">Failed</span>'
+                            : '<span class="badge bg-warning text-dark">' + escapeHtml(v.status) + '</span>');
+
+                    let actions = '';
+                    if (v.youtube_url) {
+                        actions += '<a href="' + escapeHtml(v.youtube_url) + '" target="_blank" class="btn btn-sm btn-danger me-1">Watch on YouTube</a>';
+                    } else if (v.upload_url && youtubeConnected) {
+                        actions += '<button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="submitSingleUpload(\'' + escapeHtml(v.upload_url) + '\')">Post to YouTube</button>';
+                    }
+                    if (v.download_url) {
+                        actions += '<a href="' + escapeHtml(v.download_url) + '" class="btn btn-sm btn-outline-primary">Download MP4</a>';
+                    }
+
+                    const checkedAttr = selectedIds.has(String(v.id)) ? ' checked' : '';
+                    return '<tr>'
+                        + '<td><input type="checkbox" class="form-check-input video-checkbox" name="ids[]" value="' + v.id + '"' + checkedAttr + '></td>'
+                        + '<td><div class="fw-semibold">' + escapeHtml(v.title) + '</div>'
+                        + (v.topic ? '<div class="small text-muted">' + escapeHtml(v.topic) + '</div>' : '')
+                        + (v.error_message ? '<div class="small text-danger">' + escapeHtml(v.error_message) + '</div>' : '')
+                        + '</td>'
+                        + '<td><span class="badge bg-secondary text-uppercase">' + escapeHtml(v.genre.replace(/_/g, ' ')) + '</span> '
+                        + '<span class="badge bg-light text-dark">' + escapeHtml(v.format) + '</span></td>'
+                        + '<td>' + badge + '<div class="small text-muted">' + escapeHtml(v.progress_message || '') + '</div></td>'
+                        + '<td class="text-nowrap">' + actions + '</td>'
+                        + '</tr>';
+                }).join('');
+                syncBulkUi();
+
+                if (hasActive && !pollTimer) {
+                    pollTimer = setInterval(pollStatus, 4000);
+                } else if (!hasActive && pollTimer) {
+                    clearInterval(pollTimer);
+                    pollTimer = null;
+                }
+            }
+
+            function pollStatus() {
+                fetch(statusUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(r => r.json())
+                    .then(data => renderVideos(data.videos))
+                    .catch(() => {});
+            }
+
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    genBtn.disabled = true;
+                    genBtn.textContent = 'Starting...';
+
+                    const fd = new FormData(form);
+                    fetch(form.action, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: fd
+                    })
+                    .then(r => r.json())
+                    .then(() => {
+                        const modalEl = document.getElementById('aiVideoModal');
+                        if (window.bootstrap && modalEl) {
+                            const inst = bootstrap.Modal.getInstance(modalEl);
+                            if (inst) inst.hide();
+                        }
+                        pollStatus();
+                        if (!pollTimer) pollTimer = setInterval(pollStatus, 4000);
+                    })
+                    .finally(() => {
+                        genBtn.disabled = false;
+                        genBtn.textContent = 'Generate Video Now';
+                    });
+                });
+            }
+
+            pollStatus();
+        })();
+    </script>
+@endsection

@@ -24,6 +24,7 @@ use App\Http\Controllers\System\SliderController;
 use App\Http\Controllers\System\NewsletterSubscriptionController;
 use App\Http\Controllers\System\EmailController;
 use App\Http\Controllers\System\SmsController;
+use App\Http\Controllers\System\AiVideoController;
 use App\Http\Controllers\FrontendController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\FileConverterController;
@@ -69,14 +70,25 @@ if (\Illuminate\Support\Facades\Schema::hasTable('pages')) {
         Route::get('/' . $page->slug, [IndexController::class, 'pageDirectUrl'])->name('page' . $page->slug);
     }
 }
+Route::get('/ai-videos', [AiVideoController::class, 'index'])->middleware('auth')->name('ai-videos.index');
+
 /*FRONTEND ROUTE*/
 Route::prefix(getSystemPrefix())->middleware(['auth', 'permission.routes', 'log'])->group(function () {
+    Route::get('/ai-videos', fn () => redirect()->route('ai-videos.index'));
     Route::get('/generate-sitemap', [HomeController::class, 'generateSitemap'])->name('generateSitemap');
     Route::get('/home', [HomeController::class, 'index'])->name('home.index');
     Route::get('/admin', [HomeController::class, 'index'])->name('home.index');
     Route::get('/login', [HomeController::class, 'index'])->name('home.index');
     Route::get('/admin', [HomeController::class, 'index'])->name('home.index');
     Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
+    Route::get('/youtube/connect', [AiVideoController::class, 'connectYoutube'])->name('youtube.connect');
+    Route::get('/youtube/callback', [AiVideoController::class, 'youtubeCallback'])->name('youtube.callback');
+    Route::post('/youtube/disconnect', [AiVideoController::class, 'disconnectYoutube'])->name('youtube.disconnect');
+    Route::post('/ai-video/generate', [AiVideoController::class, 'generate'])->name('ai-video.generate');
+    Route::get('/ai-video/status', [AiVideoController::class, 'status'])->name('ai-video.status');
+    Route::post('/ai-video/{aiVideo}/upload', [AiVideoController::class, 'uploadExisting'])->name('ai-video.upload');
+    Route::get('/ai-video/{aiVideo}/download', [AiVideoController::class, 'download'])->name('ai-video.download');
+    Route::post('/ai-video/bulk-delete', [AiVideoController::class, 'bulkDelete'])->name('ai-video.bulk-delete');
     Route::get('/backup-database', [HomeController::class, 'backupDatabase'])->name('backup.database');
     Route::get('/backup-project', [HomeController::class, 'backupProject'])->name('backup.project');
     Route::resource('/profile', ProfileController::class)->except(['show']);
