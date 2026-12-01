@@ -129,6 +129,41 @@ return [
                         'method' => $getMethod,
                     ],
                 ],
+                [
+                    'name' => 'Connect Facebook Page',
+                    'route' => [
+                        'url' => '/facebook/connect',
+                        'method' => $getMethod,
+                    ],
+                ],
+                [
+                    'name' => 'Connect TikTok',
+                    'route' => [
+                        'url' => '/tiktok/connect',
+                        'method' => $getMethod,
+                    ],
+                ],
+                [
+                    'name' => 'Post AI Video to YouTube',
+                    'route' => [
+                        'url' => '/ai-video/*/upload',
+                        'method' => $postMethod,
+                    ],
+                ],
+                [
+                    'name' => 'Post AI Video to Facebook',
+                    'route' => [
+                        'url' => '/ai-video/*/upload-facebook',
+                        'method' => $postMethod,
+                    ],
+                ],
+                [
+                    'name' => 'Post AI Video to TikTok',
+                    'route' => [
+                        'url' => '/ai-video/*/upload-tiktok',
+                        'method' => $postMethod,
+                    ],
+                ],
             ],
         ],
 

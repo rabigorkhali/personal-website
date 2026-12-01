@@ -3,7 +3,7 @@
 Free AI Video Generator (Horror, Action, Cartoon, Comedy, or any custom topic).
 Formats:
   - shorts    : 9:16, 4 scenes (~30-45 sec)
-  - landscape : 16:9 long-form, 20 scenes across 5 chapters (~6-8 min)
+  - landscape : 16:9 long-form, 50 scenes across 10 chapters (~5-30 min)
 Uses:
   - Pollinations AI (free, no API key) for chunked chapter scripts & scene images, with long built-in fallbacks
   - edge-tts (Microsoft neural TTS, free) for voiceover
@@ -448,9 +448,14 @@ def _ask_llm_chapter(genre: str, topic_text: str, chapter_num: int, total_chapte
     cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
     default_arc = [
         "Introduction: set the world, atmosphere, and main subject.",
+        "Background: cover early context, history, or setup details viewers need.",
         "Rising action: dive deeper into key details, highlights, or conflicts.",
+        "Expansion: add more concrete examples, figures, and comparisons.",
         "Escalation: raise the excitement with standout moments, records, or twists.",
-        "Climax: the biggest reveal, highlight, or turning point.",
+        "Deep dive: analyze the most important midpoint details thoroughly.",
+        "Peak moments: spotlight the biggest achievements, shocks, or turning points.",
+        "Aftermath: cover consequences, reactions, later updates, or follow-ups.",
+        "Climax: the biggest reveal, highlight, or ranking payoff.",
         "Resolution: a memorable, satisfying closing with a call-to-action for viewers.",
     ]
     arc = cfg.get("chapter_beats") or default_arc
@@ -461,7 +466,9 @@ def _ask_llm_chapter(genre: str, topic_text: str, chapter_num: int, total_chapte
             "and the final scene is a clear, satisfying conclusion."
         )
     else:
-        stage = arc[min(chapter_num - 1, len(arc) - 1)]
+        # Map N chapters evenly across the arc so longer 5-30 min videos stay structured
+        stage_idx = int(round((chapter_num - 1) * (len(arc) - 1) / max(1, total_chapters - 1)))
+        stage = arc[min(stage_idx, len(arc) - 1)]
 
     genre_label = genre.replace("_", " ")
     topic_rule = (
@@ -861,7 +868,7 @@ def generate_movie_list_script(genre: str, topic: str | None, long_form: bool, c
     prompt_text = (custom_script or "").strip()
     actor = _extract_actor_from_movie_topic(topic_text) or "Bollywood"
     wanted = _extract_list_count(topic_text, prompt_text, long_form)
-    max_movies = 50 if long_form else 12
+    max_movies = 100 if long_form else 12
 
     year_from = year_to = None
     ym = re.search(r"(19\d{2}|20\d{2})\s*[–\-]\s*(19\d{2}|20\d{2})", topic_text)
@@ -1072,15 +1079,19 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
             "scenes": [(n, f"{v}, {topic_text}" if topic_text else v) for n, v in fb["scenes"]],
         }
 
-    # Long-form: 5 chapters x 4 scenes = 20 scenes (~50-65 words each -> ~6-8 minutes)
+    # Long-form: 10 chapters x 5 scenes = 50 scenes (~65-90 words each -> ~15-30 minutes)
+    total_chapters = 10
+    scenes_per_chapter = 5
     all_scenes = []
     title = None
     description = None
     prev_summary = ""
     fallback_chapters = cfg.get("long_chapters") or GENRE_CONFIG["box_office"]["long_chapters"]
 
-    for ch in range(1, 6):
-        res = _ask_llm_chapter(genre, effective_topic, ch, 5, prev_summary, 4, 48, 65, news_context)
+    for ch in range(1, total_chapters + 1):
+        res = _ask_llm_chapter(
+            genre, effective_topic, ch, total_chapters, prev_summary, scenes_per_chapter, 65, 90, news_context
+        )
         if res:
             data, ch_scenes = res
             if ch == 1:
@@ -1089,9 +1100,9 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
             prev_summary = str(data.get("summary") or "").strip()
             all_scenes.extend(ch_scenes)
         else:
-            # Fill this chapter cleanly from the long built-in fallback so video is ALWAYS 6-8 min
-            start = (ch - 1) * 4
-            for n, v in fallback_chapters[start:start + 4]:
+            # Cycle built-in fallback scenes so long-form still fills to ~5-30 min if LLM fails
+            for i in range(scenes_per_chapter):
+                n, v = fallback_chapters[((ch - 1) * scenes_per_chapter + i) % len(fallback_chapters)]
                 all_scenes.append((n, f"{v}, {topic_text}" if topic_text else v))
 
     if not title:

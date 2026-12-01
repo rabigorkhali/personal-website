@@ -50,4 +50,18 @@ return [
         'redirect' => env('YOUTUBE_REDIRECT_URI'),
     ],
 
+    'facebook' => [
+        'app_id' => env('FACEBOOK_APP_ID'),
+        'app_secret' => env('FACEBOOK_APP_SECRET'),
+        'redirect' => env('FACEBOOK_REDIRECT_URI'),
+        'config_id' => env('FACEBOOK_CONFIG_ID'),
+    ],
+
+    'tiktok' => [
+        'client_key' => env('TIKTOK_CLIENT_KEY'),
+        'client_secret' => env('TIKTOK_CLIENT_SECRET'),
+        'redirect' => env('TIKTOK_REDIRECT_URI'),
+        'privacy_level' => env('TIKTOK_PRIVACY_LEVEL', 'SELF_ONLY'),
+    ],
+
 ];

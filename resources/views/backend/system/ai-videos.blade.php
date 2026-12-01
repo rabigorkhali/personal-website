@@ -23,34 +23,61 @@
                 <div class="card mb-4">
                     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div>
-                            <strong>AI Filmy News &amp; YouTube Auto-Poster (Free)</strong>
-                            <div class="small text-muted">Generate Bollywood &amp; Hollywood videos (Box Office, Upcoming Movies, Top 10, Actor Biographies) and auto-post to YouTube.</div>
+                            <strong>AI Filmy News Poster (Free)</strong>
+                            <div class="small text-muted">Generate Bollywood &amp; Hollywood videos and post to YouTube, Facebook Page, or TikTok.</div>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
                             @if($youtubeChannel)
-                                <span class="badge bg-success">
-                                    Connected: {{ $youtubeChannel->channel_title }}
-                                </span>
+                                <span class="badge bg-danger">YT: {{ $youtubeChannel->channel_title }}</span>
                                 <form action="{{ route('youtube.disconnect') }}" method="POST" class="d-inline" onsubmit="return confirm('Disconnect YouTube channel?');">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Disconnect</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Disconnect YT</button>
                                 </form>
                             @else
-                                <a href="{{ route('youtube.connect') }}" class="btn btn-sm btn-danger">
-                                    Connect YouTube Channel
-                                </a>
+                                <a href="{{ route('youtube.connect') }}" class="btn btn-sm btn-danger">Connect YouTube</a>
                             @endif
-                            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#aiVideoModal">
+
+                            @if($facebookPage)
+                                <span class="badge bg-primary">FB: {{ $facebookPage->page_name }}</span>
+                                <form action="{{ route('facebook.disconnect') }}" method="POST" class="d-inline" onsubmit="return confirm('Disconnect Facebook Page?');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Disconnect FB</button>
+                                </form>
+                            @else
+                                <a href="{{ route('facebook.connect') }}" class="btn btn-sm btn-primary">Connect Facebook Page</a>
+                            @endif
+
+                            @if($tiktokAccount)
+                                <span class="badge bg-dark">TT: {{ $tiktokAccount->display_name }}</span>
+                                <form action="{{ route('tiktok.disconnect') }}" method="POST" class="d-inline" onsubmit="return confirm('Disconnect TikTok?');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-dark">Disconnect TT</button>
+                                </form>
+                            @else
+                                <a href="{{ route('tiktok.connect') }}" class="btn btn-sm btn-dark">Connect TikTok</a>
+                            @endif
+
+                            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#aiVideoModal">
                                 + Generate AI Video
                             </button>
                         </div>
                     </div>
 
                     <div class="card-body">
-                        @if(!$youtubeConfigured)
+                        @if(!$youtubeConfigured || !$facebookConfigured || !$tiktokConfigured)
                             <div class="alert alert-info mb-3">
-                                <strong>One-time YouTube API Setup:</strong> Add <code>YOUTUBE_CLIENT_ID</code> and <code>YOUTUBE_CLIENT_SECRET</code> to your <code>.env</code> file (Google Cloud Console &rarr; YouTube Data API v3 &rarr; OAuth 2.0 Web Client) with Authorized Redirect URI:
-                                <code>{{ route('youtube.callback') }}</code>. Video generation works immediately even before connecting YouTube!
+                                <strong>One-time API setup (optional per platform):</strong>
+                                <ul class="mb-0 small">
+                                    @if(!$youtubeConfigured)
+                                        <li><strong>YouTube:</strong> add <code>YOUTUBE_CLIENT_ID</code> / <code>YOUTUBE_CLIENT_SECRET</code>. Redirect: <code>{{ route('youtube.callback') }}</code></li>
+                                    @endif
+                                    @if(!$facebookConfigured)
+                                        <li><strong>Facebook Page:</strong> add <code>FACEBOOK_APP_ID</code> / <code>FACEBOOK_APP_SECRET</code>. Redirect: <code>{{ route('facebook.callback') }}</code></li>
+                                    @endif
+                                    @if(!$tiktokConfigured)
+                                        <li><strong>TikTok:</strong> add <code>TIKTOK_CLIENT_KEY</code> / <code>TIKTOK_CLIENT_SECRET</code>. Redirect: <code>{{ route('tiktok.callback') }}</code></li>
+                                    @endif
+                                </ul>
                             </div>
                         @endif
 
@@ -113,13 +140,27 @@
                                                 </td>
                                                 <td class="text-nowrap">
                                                     @if($video->youtube_url)
-                                                        <a href="{{ $video->youtube_url }}" target="_blank" class="btn btn-sm btn-danger">Watch on YouTube</a>
+                                                        <a href="{{ $video->youtube_url }}" target="_blank" class="btn btn-sm btn-danger me-1 mb-1">Watch on YouTube</a>
                                                     @elseif($video->video_path && $youtubeChannel)
-                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="submitSingleUpload('{{ route('ai-video.upload', $video->id) }}')">Post to YouTube</button>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger me-1 mb-1" onclick="submitSingleUpload('{{ route('ai-video.upload', $video->id) }}')">Post to YouTube</button>
+                                                    @endif
+
+                                                    @if($video->facebook_url)
+                                                        <a href="{{ $video->facebook_url }}" target="_blank" class="btn btn-sm btn-primary me-1 mb-1">View on Facebook</a>
+                                                    @elseif($video->video_path && $facebookPage)
+                                                        <button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1" onclick="submitSingleUpload('{{ route('ai-video.upload-facebook', $video->id) }}')">Post to Facebook</button>
+                                                    @endif
+
+                                                    @if($video->tiktok_url)
+                                                        <a href="{{ $video->tiktok_url }}" target="_blank" class="btn btn-sm btn-dark me-1 mb-1">{{ str_contains((string) $video->tiktok_publish_id, 'inbox') ? 'Open TikTok profile' : 'View on TikTok' }}</a>
+                                                    @elseif($video->tiktok_publish_id && $tiktokAccount?->username)
+                                                        <a href="https://www.tiktok.com/@{{ $tiktokAccount->username }}" target="_blank" class="btn btn-sm btn-dark me-1 mb-1">Open TikTok profile</a>
+                                                    @elseif($video->video_path && $tiktokAccount)
+                                                        <button type="button" class="btn btn-sm btn-outline-dark me-1 mb-1" onclick="submitSingleUpload('{{ route('ai-video.upload-tiktok', $video->id) }}')">Post to TikTok</button>
                                                     @endif
 
                                                     @if($video->video_path)
-                                                        <a href="{{ route('ai-video.download', $video->id) }}" class="btn btn-sm btn-outline-primary">Download MP4</a>
+                                                        <a href="{{ route('ai-video.download', $video->id) }}" class="btn btn-sm btn-outline-secondary me-1 mb-1">Download MP4</a>
                                                         <div class="mt-2">
                                                             <video controls preload="metadata" style="width: 220px; max-height: 125px; border-radius: 6px; background: #000;" src="{{ route('ai-video.stream', $video->id) }}"></video>
                                                         </div>
@@ -188,7 +229,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="aiFormat" class="form-label fw-semibold">Video Format</label>
                             <select class="form-select" id="aiFormat" name="format">
-                                <option value="landscape" selected>Long video (16:9, ~5-8 min)</option>
+                                <option value="landscape" selected>Long video (16:9, ~5-30 min)</option>
                                 <option value="shorts">YouTube Shorts (9:16, ~1 min)</option>
                             </select>
                         </div>
@@ -227,6 +268,8 @@
             const statusUrl = @json(route('ai-video.status', ['page' => $aiVideos->currentPage()]));
             const csrfToken = @json(csrf_token());
             const youtubeConnected = @json((bool) $youtubeChannel);
+            const facebookConnected = @json((bool) $facebookPage);
+            const tiktokConnected = @json((bool) $tiktokAccount);
             const tbody = document.getElementById('aiVideosBody');
             const form = document.getElementById('aiVideoForm');
             const genBtn = document.getElementById('aiGenerateBtn');
@@ -299,12 +342,23 @@
 
                     let actions = '';
                     if (v.youtube_url) {
-                        actions += '<a href="' + escapeHtml(v.youtube_url) + '" target="_blank" class="btn btn-sm btn-danger me-1">Watch on YouTube</a>';
+                        actions += '<a href="' + escapeHtml(v.youtube_url) + '" target="_blank" class="btn btn-sm btn-danger me-1 mb-1">Watch on YouTube</a>';
                     } else if (v.upload_url && youtubeConnected) {
-                        actions += '<button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="submitSingleUpload(\'' + escapeHtml(v.upload_url) + '\')">Post to YouTube</button>';
+                        actions += '<button type="button" class="btn btn-sm btn-outline-danger me-1 mb-1" onclick="submitSingleUpload(\'' + escapeHtml(v.upload_url) + '\')">Post to YouTube</button>';
+                    }
+                    if (v.facebook_url) {
+                        actions += '<a href="' + escapeHtml(v.facebook_url) + '" target="_blank" class="btn btn-sm btn-primary me-1 mb-1">View on Facebook</a>';
+                    } else if (v.facebook_upload_url && facebookConnected) {
+                        actions += '<button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1" onclick="submitSingleUpload(\'' + escapeHtml(v.facebook_upload_url) + '\')">Post to Facebook</button>';
+                    }
+                    if (v.tiktok_url) {
+                        const ttLabel = (v.tiktok_publish_id || '').indexOf('inbox') !== -1 ? 'Open TikTok profile' : 'View on TikTok';
+                        actions += '<a href="' + escapeHtml(v.tiktok_url) + '" target="_blank" class="btn btn-sm btn-dark me-1 mb-1">' + ttLabel + '</a>';
+                    } else if (v.tiktok_upload_url && tiktokConnected) {
+                        actions += '<button type="button" class="btn btn-sm btn-outline-dark me-1 mb-1" onclick="submitSingleUpload(\'' + escapeHtml(v.tiktok_upload_url) + '\')">Post to TikTok</button>';
                     }
                     if (v.download_url) {
-                        actions += '<a href="' + escapeHtml(v.download_url) + '" class="btn btn-sm btn-outline-primary">Download MP4</a>';
+                        actions += '<a href="' + escapeHtml(v.download_url) + '" class="btn btn-sm btn-outline-secondary me-1 mb-1">Download MP4</a>';
                         if (v.stream_url) {
                             actions += '<div class="mt-2"><video controls preload="metadata" style="width: 220px; max-height: 125px; border-radius: 6px; background: #000;" src="' + escapeHtml(v.stream_url) + '"></video></div>';
                         }

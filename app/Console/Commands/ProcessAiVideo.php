@@ -95,14 +95,12 @@ class ProcessAiVideo extends Command
                         $video->privacy ?: 'public'
                     );
 
-                    @unlink($outputPath);
-
+                    // Keep local MP4 so the same video can still be posted to Facebook / TikTok
                     $video->update([
                         'status' => 'completed',
-                        'progress_message' => 'Published to YouTube! Local file deleted.',
+                        'progress_message' => 'Published to YouTube!',
                         'youtube_video_id' => $uploaded['id'],
                         'youtube_url' => $uploaded['url'],
-                        'video_path' => null,
                     ]);
                 } else {
                     $video->update([

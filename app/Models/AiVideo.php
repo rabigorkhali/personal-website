@@ -22,6 +22,10 @@ class AiVideo extends Model
         'video_path',
         'youtube_video_id',
         'youtube_url',
+        'facebook_post_id',
+        'facebook_url',
+        'tiktok_publish_id',
+        'tiktok_url',
         'error_message',
     ];
 

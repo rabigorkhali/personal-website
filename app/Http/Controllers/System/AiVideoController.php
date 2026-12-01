@@ -4,7 +4,11 @@ namespace App\Http\Controllers\System;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiVideo;
+use App\Models\FacebookPage;
+use App\Models\TiktokAccount;
 use App\Models\YoutubeChannel;
+use App\Services\FacebookService;
+use App\Services\TikTokService;
 use App\Services\YouTubeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,15 +17,27 @@ use Throwable;
 
 class AiVideoController extends Controller
 {
-    public function index(YouTubeService $youtube)
+    public function index(YouTubeService $youtube, FacebookService $facebook, TikTokService $tiktok)
     {
         $youtubeChannel = YoutubeChannel::where('user_id', Auth::id())->first();
+        $facebookPage = FacebookPage::where('user_id', Auth::id())->first();
+        $tiktokAccount = TiktokAccount::where('user_id', Auth::id())->first();
         $youtubeConfigured = $youtube->isConfigured();
+        $facebookConfigured = $facebook->isConfigured();
+        $tiktokConfigured = $tiktok->isConfigured();
         $aiVideos = AiVideo::where('user_id', Auth::id())
             ->latest()
-            ->paginate(10);
+            ->paginate(20);
 
-        return view('backend.system.ai-videos', compact('youtubeChannel', 'youtubeConfigured', 'aiVideos'));
+        return view('backend.system.ai-videos', compact(
+            'youtubeChannel',
+            'youtubeConfigured',
+            'facebookPage',
+            'facebookConfigured',
+            'tiktokAccount',
+            'tiktokConfigured',
+            'aiVideos'
+        ));
     }
 
     public function connectYoutube(YouTubeService $youtube)
@@ -66,6 +82,94 @@ class AiVideoController extends Controller
     {
         YoutubeChannel::where('user_id', Auth::id())->delete();
         return redirect()->route('ai-videos.index')->with('status', 'Disconnected YouTube channel.');
+    }
+
+    public function connectFacebook(FacebookService $facebook)
+    {
+        if (!$facebook->isConfigured()) {
+            return redirect()->route('ai-videos.index')->with(
+                'error',
+                'Facebook API credentials not configured. Add FACEBOOK_APP_ID and FACEBOOK_APP_SECRET to .env (Redirect URI: ' . $facebook->getRedirectUri() . ').'
+            );
+        }
+
+        $state = Str::random(32);
+        session(['facebook_oauth_state' => $state]);
+
+        return redirect()->away($facebook->getAuthUrl($state));
+    }
+
+    public function facebookCallback(Request $request, FacebookService $facebook)
+    {
+        if ($request->filled('error')) {
+            return redirect()->route('ai-videos.index')->with('error', 'Facebook connection cancelled: ' . $request->get('error'));
+        }
+
+        $expectedState = session()->pull('facebook_oauth_state');
+        if (!$expectedState || $expectedState !== $request->get('state')) {
+            return redirect()->route('ai-videos.index')->with('error', 'Invalid OAuth state. Please try connecting Facebook again.');
+        }
+
+        if (!$request->filled('code')) {
+            return redirect()->route('ai-videos.index')->with('error', 'Missing authorization code from Facebook.');
+        }
+
+        try {
+            $page = $facebook->handleCallback($request->get('code'), Auth::id());
+            return redirect()->route('ai-videos.index')->with('status', 'Connected to Facebook Page: ' . $page->page_name);
+        } catch (Throwable $e) {
+            return redirect()->route('ai-videos.index')->with('error', 'Facebook connection failed: ' . $e->getMessage());
+        }
+    }
+
+    public function disconnectFacebook()
+    {
+        FacebookPage::where('user_id', Auth::id())->delete();
+        return redirect()->route('ai-videos.index')->with('status', 'Disconnected Facebook Page.');
+    }
+
+    public function connectTiktok(TikTokService $tiktok)
+    {
+        if (!$tiktok->isConfigured()) {
+            return redirect()->route('ai-videos.index')->with(
+                'error',
+                'TikTok API credentials not configured. Add TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET to .env (Redirect URI: ' . $tiktok->getRedirectUri() . ').'
+            );
+        }
+
+        $state = Str::random(32);
+        session(['tiktok_oauth_state' => $state]);
+
+        return redirect()->away($tiktok->getAuthUrl($state));
+    }
+
+    public function tiktokCallback(Request $request, TikTokService $tiktok)
+    {
+        if ($request->filled('error')) {
+            return redirect()->route('ai-videos.index')->with('error', 'TikTok connection cancelled: ' . $request->get('error'));
+        }
+
+        $expectedState = session()->pull('tiktok_oauth_state');
+        if (!$expectedState || $expectedState !== $request->get('state')) {
+            return redirect()->route('ai-videos.index')->with('error', 'Invalid OAuth state. Please try connecting TikTok again.');
+        }
+
+        if (!$request->filled('code')) {
+            return redirect()->route('ai-videos.index')->with('error', 'Missing authorization code from TikTok.');
+        }
+
+        try {
+            $account = $tiktok->handleCallback($request->get('code'), Auth::id());
+            return redirect()->route('ai-videos.index')->with('status', 'Connected to TikTok: ' . $account->display_name);
+        } catch (Throwable $e) {
+            return redirect()->route('ai-videos.index')->with('error', 'TikTok connection failed: ' . $e->getMessage());
+        }
+    }
+
+    public function disconnectTiktok()
+    {
+        TiktokAccount::where('user_id', Auth::id())->delete();
+        return redirect()->route('ai-videos.index')->with('status', 'Disconnected TikTok account.');
     }
 
     public function generate(Request $request)
@@ -125,10 +229,15 @@ class AiVideoController extends Controller
                     'status' => $v->status,
                     'progress_message' => $v->progress_message,
                     'youtube_url' => $v->youtube_url,
+                    'facebook_url' => $v->facebook_url,
+                    'tiktok_url' => $v->tiktok_url,
+                    'tiktok_publish_id' => $v->tiktok_publish_id,
                     'error_message' => $v->error_message,
                     'download_url' => $v->video_path ? route('ai-video.download', $v->id) : null,
                     'stream_url' => $v->video_path ? route('ai-video.stream', $v->id) : null,
                     'upload_url' => $v->video_path && !$v->youtube_url ? route('ai-video.upload', $v->id) : null,
+                    'facebook_upload_url' => $v->video_path && !$v->facebook_url ? route('ai-video.upload-facebook', $v->id) : null,
+                    'tiktok_upload_url' => $v->video_path && !$v->tiktok_url ? route('ai-video.upload-tiktok', $v->id) : null,
                     'created_at' => $v->created_at?->diffForHumans(),
                 ];
             });
@@ -162,21 +271,107 @@ class AiVideoController extends Controller
                 $aiVideo->privacy ?: 'public'
             );
 
-            @unlink($filePath);
-
+            // Keep local MP4 so the same video can still be posted to Facebook / TikTok
             $aiVideo->update([
                 'status' => 'completed',
-                'progress_message' => 'Published to YouTube! Local file deleted.',
+                'progress_message' => 'Published to YouTube!',
                 'youtube_video_id' => $uploaded['id'],
                 'youtube_url' => $uploaded['url'],
                 'error_message' => null,
-                'video_path' => null,
             ]);
 
             return redirect()->route('ai-videos.index')->with('status', 'Video uploaded to YouTube: ' . $uploaded['url']);
         } catch (Throwable $e) {
             $aiVideo->update(['error_message' => $e->getMessage()]);
             return redirect()->route('ai-videos.index')->with('error', 'YouTube upload failed: ' . $e->getMessage());
+        }
+    }
+
+    public function uploadFacebook(AiVideo $aiVideo, FacebookService $facebook)
+    {
+        if ($aiVideo->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $page = FacebookPage::where('user_id', Auth::id())->first();
+        if (!$page) {
+            return redirect()->route('ai-videos.index')->with('error', 'Please connect your Facebook Page first.');
+        }
+
+        $filePath = storage_path('app/public/' . $aiVideo->video_path);
+        if (!$aiVideo->video_path || !file_exists($filePath)) {
+            return redirect()->route('ai-videos.index')->with('error', 'Video file not found.');
+        }
+
+        try {
+            $uploaded = $facebook->uploadVideo(
+                $page,
+                $filePath,
+                $aiVideo->title ?: ucfirst($aiVideo->genre) . ' AI Video',
+                $aiVideo->description ?: 'Generated with AI Video Studio'
+            );
+
+            $aiVideo->update([
+                'status' => 'completed',
+                'progress_message' => 'Published to Facebook Page!',
+                'facebook_post_id' => $uploaded['id'],
+                'facebook_url' => $uploaded['url'],
+                'error_message' => null,
+            ]);
+
+            return redirect()->route('ai-videos.index')->with('status', 'Video uploaded to Facebook Page: ' . $uploaded['url']);
+        } catch (Throwable $e) {
+            $aiVideo->update(['error_message' => $e->getMessage()]);
+            return redirect()->route('ai-videos.index')->with('error', 'Facebook upload failed: ' . $e->getMessage());
+        }
+    }
+
+    public function uploadTiktok(AiVideo $aiVideo, TikTokService $tiktok)
+    {
+        if ($aiVideo->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $account = TiktokAccount::where('user_id', Auth::id())->first();
+        if (!$account) {
+            return redirect()->route('ai-videos.index')->with('error', 'Please connect your TikTok account first.');
+        }
+
+        $filePath = storage_path('app/public/' . $aiVideo->video_path);
+        if (!$aiVideo->video_path || !file_exists($filePath)) {
+            return redirect()->route('ai-videos.index')->with('error', 'Video file not found.');
+        }
+
+        try {
+            $uploaded = $tiktok->uploadVideo(
+                $account,
+                $filePath,
+                $aiVideo->title ?: $aiVideo->topic ?: (ucfirst($aiVideo->genre) . ' AI Video')
+            );
+
+            $isDraft = !empty($uploaded['draft']);
+            $caption = $uploaded['caption'] ?? null;
+            $aiVideo->update([
+                'status' => 'completed',
+                'progress_message' => $isDraft
+                    ? ('TikTok inbox draft. Paste caption: ' . ($caption ?: '(none)'))
+                    : 'Published to TikTok!',
+                'tiktok_publish_id' => $uploaded['id'],
+                'tiktok_url' => $uploaded['url'],
+                'error_message' => null,
+            ]);
+
+            $statusMsg = $isDraft
+                ? 'Draft sent to TikTok Inbox (title/hashtags cannot be set automatically while the account is public). '
+                    . 'Open the Inbox notification, replace #TheRankingJournal with: '
+                    . ($caption ?: 'title #fyp #foryou')
+                    . ' — Or set the TikTok account to Private for auto captions.'
+                : 'Video published to TikTok with caption: ' . ($caption ?: '');
+
+            return redirect()->route('ai-videos.index')->with('status', $statusMsg);
+        } catch (Throwable $e) {
+            $aiVideo->update(['error_message' => $e->getMessage()]);
+            return redirect()->route('ai-videos.index')->with('error', 'TikTok upload failed: ' . $e->getMessage());
         }
     }
 

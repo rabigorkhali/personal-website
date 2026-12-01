@@ -84,9 +84,17 @@ Route::prefix(getSystemPrefix())->middleware(['auth', 'permission.routes', 'log'
     Route::get('/youtube/connect', [AiVideoController::class, 'connectYoutube'])->name('youtube.connect');
     Route::get('/youtube/callback', [AiVideoController::class, 'youtubeCallback'])->name('youtube.callback');
     Route::post('/youtube/disconnect', [AiVideoController::class, 'disconnectYoutube'])->name('youtube.disconnect');
+    Route::get('/facebook/connect', [AiVideoController::class, 'connectFacebook'])->name('facebook.connect');
+    Route::get('/facebook/callback', [AiVideoController::class, 'facebookCallback'])->name('facebook.callback');
+    Route::post('/facebook/disconnect', [AiVideoController::class, 'disconnectFacebook'])->name('facebook.disconnect');
+    Route::get('/tiktok/connect', [AiVideoController::class, 'connectTiktok'])->name('tiktok.connect');
+    Route::get('/tiktok/callback', [AiVideoController::class, 'tiktokCallback'])->name('tiktok.callback');
+    Route::post('/tiktok/disconnect', [AiVideoController::class, 'disconnectTiktok'])->name('tiktok.disconnect');
     Route::post('/ai-video/generate', [AiVideoController::class, 'generate'])->name('ai-video.generate');
     Route::get('/ai-video/status', [AiVideoController::class, 'status'])->name('ai-video.status');
     Route::post('/ai-video/{aiVideo}/upload', [AiVideoController::class, 'uploadExisting'])->name('ai-video.upload');
+    Route::post('/ai-video/{aiVideo}/upload-facebook', [AiVideoController::class, 'uploadFacebook'])->name('ai-video.upload-facebook');
+    Route::post('/ai-video/{aiVideo}/upload-tiktok', [AiVideoController::class, 'uploadTiktok'])->name('ai-video.upload-tiktok');
     Route::get('/ai-video/{aiVideo}/download', [AiVideoController::class, 'download'])->name('ai-video.download');
     Route::get('/ai-video/{aiVideo}/stream', [AiVideoController::class, 'stream'])->name('ai-video.stream');
     Route::post('/ai-video/bulk-delete', [AiVideoController::class, 'bulkDelete'])->name('ai-video.bulk-delete');
