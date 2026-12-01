@@ -112,6 +112,9 @@
 
                                                     @if($video->video_path)
                                                         <a href="{{ route('ai-video.download', $video->id) }}" class="btn btn-sm btn-outline-primary">Download MP4</a>
+                                                        <div class="mt-2">
+                                                            <video controls preload="metadata" style="width: 220px; max-height: 125px; border-radius: 6px; background: #000;" src="{{ route('ai-video.stream', $video->id) }}"></video>
+                                                        </div>
                                                     @endif
                                                 </td>
                                             </tr>
@@ -125,6 +128,9 @@
                                     </tbody>
                                 </table>
                             </form>
+                        </div>
+                        <div class="mt-3 d-flex justify-content-end">
+                            {{ $aiVideos->links('pagination::bootstrap-5') }}
                         </div>
                     </div>
                 </div>
@@ -188,7 +194,7 @@
                     </div>
 
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" value="1" id="autoUploadCheck" name="auto_upload" checked>
+                        <input class="form-check-input" type="checkbox" value="1" id="autoUploadCheck" name="auto_upload">
                         <label class="form-check-label" for="autoUploadCheck">
                             Automatically post to connected YouTube channel
                             @if(!$youtubeChannel)
@@ -209,7 +215,7 @@
 
     <script>
         (function () {
-            const statusUrl = @json(route('ai-video.status'));
+            const statusUrl = @json(route('ai-video.status', ['page' => $aiVideos->currentPage()]));
             const csrfToken = @json(csrf_token());
             const youtubeConnected = @json((bool) $youtubeChannel);
             const tbody = document.getElementById('aiVideosBody');
@@ -290,6 +296,9 @@
                     }
                     if (v.download_url) {
                         actions += '<a href="' + escapeHtml(v.download_url) + '" class="btn btn-sm btn-outline-primary">Download MP4</a>';
+                        if (v.stream_url) {
+                            actions += '<div class="mt-2"><video controls preload="metadata" style="width: 220px; max-height: 125px; border-radius: 6px; background: #000;" src="' + escapeHtml(v.stream_url) + '"></video></div>';
+                        }
                     }
 
                     const checkedAttr = selectedIds.has(String(v.id)) ? ' checked' : '';

@@ -88,6 +88,7 @@ Route::prefix(getSystemPrefix())->middleware(['auth', 'permission.routes', 'log'
     Route::get('/ai-video/status', [AiVideoController::class, 'status'])->name('ai-video.status');
     Route::post('/ai-video/{aiVideo}/upload', [AiVideoController::class, 'uploadExisting'])->name('ai-video.upload');
     Route::get('/ai-video/{aiVideo}/download', [AiVideoController::class, 'download'])->name('ai-video.download');
+    Route::get('/ai-video/{aiVideo}/stream', [AiVideoController::class, 'stream'])->name('ai-video.stream');
     Route::post('/ai-video/bulk-delete', [AiVideoController::class, 'bulkDelete'])->name('ai-video.bulk-delete');
     Route::get('/backup-database', [HomeController::class, 'backupDatabase'])->name('backup.database');
     Route::get('/backup-project', [HomeController::class, 'backupProject'])->name('backup.project');

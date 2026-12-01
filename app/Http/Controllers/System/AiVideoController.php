@@ -19,8 +19,7 @@ class AiVideoController extends Controller
         $youtubeConfigured = $youtube->isConfigured();
         $aiVideos = AiVideo::where('user_id', Auth::id())
             ->latest()
-            ->take(15)
-            ->get();
+            ->paginate(10);
 
         return view('backend.system.ai-videos', compact('youtubeChannel', 'youtubeConfigured', 'aiVideos'));
     }
@@ -87,7 +86,7 @@ class AiVideoController extends Controller
             'custom_script' => $validated['custom_script'] ?? null,
             'format' => $validated['format'] ?? 'shorts',
             'privacy' => $validated['privacy'] ?? 'public',
-            'auto_upload' => $request->boolean('auto_upload', true),
+            'auto_upload' => $request->boolean('auto_upload', false),
             'status' => 'queued',
             'progress_message' => 'Queued for AI video generation...',
         ]);
@@ -113,8 +112,8 @@ class AiVideoController extends Controller
     {
         $videos = AiVideo::where('user_id', Auth::id())
             ->latest()
-            ->take(10)
-            ->get()
+            ->paginate(20)
+            ->getCollection()
             ->map(function (AiVideo $v) {
                 return [
                     'id' => $v->id,
@@ -127,6 +126,7 @@ class AiVideoController extends Controller
                     'youtube_url' => $v->youtube_url,
                     'error_message' => $v->error_message,
                     'download_url' => $v->video_path ? route('ai-video.download', $v->id) : null,
+                    'stream_url' => $v->video_path ? route('ai-video.stream', $v->id) : null,
                     'upload_url' => $v->video_path && !$v->youtube_url ? route('ai-video.upload', $v->id) : null,
                     'created_at' => $v->created_at?->diffForHumans(),
                 ];
@@ -192,6 +192,22 @@ class AiVideoController extends Controller
 
         $name = Str::slug($aiVideo->title ?: ('ai-' . $aiVideo->genre . '-video')) . '.mp4';
         return response()->download($filePath, $name);
+    }
+
+    public function stream(AiVideo $aiVideo)
+    {
+        if ($aiVideo->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $filePath = storage_path('app/public/' . $aiVideo->video_path);
+        if (!$aiVideo->video_path || !file_exists($filePath)) {
+            abort(404, 'Video file not found.');
+        }
+
+        return response()->file($filePath, [
+            'Content-Type' => 'video/mp4',
+        ]);
     }
 
     public function bulkDelete(Request $request, YouTubeService $youtube)
