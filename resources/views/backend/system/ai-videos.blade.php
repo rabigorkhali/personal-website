@@ -69,6 +69,7 @@
                                                 <input type="checkbox" class="form-check-input" id="selectAllVideos" title="Select All">
                                             </th>
                                             <th>Title / Topic</th>
+                                            <th>Prompt</th>
                                             <th>Category</th>
                                             <th>Status</th>
                                             <th>Actions</th>
@@ -87,6 +88,13 @@
                                                     @endif
                                                     @if($video->error_message)
                                                         <div class="small text-danger">{{ $video->error_message }}</div>
+                                                    @endif
+                                                </td>
+                                                <td style="max-width: 260px;">
+                                                    @if($video->custom_script)
+                                                        <div class="small text-break" style="white-space: pre-wrap; max-height: 6.5em; overflow: auto;" title="{{ $video->custom_script }}">{{ $video->custom_script }}</div>
+                                                    @else
+                                                        <span class="small text-muted">—</span>
                                                     @endif
                                                 </td>
                                                 <td>
@@ -120,7 +128,7 @@
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="5" class="text-center text-muted py-3">
+                                                <td colspan="6" class="text-center text-muted py-3">
                                                     No AI videos generated yet. Click <strong>+ Generate AI Video</strong> above to create your first one!
                                                 </td>
                                             </tr>
@@ -157,6 +165,7 @@
                                 'top_10_movies' => 'Top 10 Movies',
                                 'actor_biography' => 'Actor Biography',
                                 'filmy_news' => 'Filmy News',
+                                'song' => 'Song (Sung Lyrics)',
                             ] as $key => $label)
                                 <input type="radio" class="btn-check" name="genre" id="genre_{{ $key }}" value="{{ $key }}" {{ $key === 'box_office' ? 'checked' : '' }}>
                                 <label class="btn btn-outline-primary btn-sm" for="genre_{{ $key }}">{{ $label }}</label>
@@ -308,6 +317,9 @@
                         + (v.topic ? '<div class="small text-muted">' + escapeHtml(v.topic) + '</div>' : '')
                         + (v.error_message ? '<div class="small text-danger">' + escapeHtml(v.error_message) + '</div>' : '')
                         + '</td>'
+                        + '<td style="max-width:260px;">' + (v.custom_script
+                            ? '<div class="small text-break" style="white-space:pre-wrap;max-height:6.5em;overflow:auto;" title="' + escapeHtml(v.custom_script) + '">' + escapeHtml(v.custom_script) + '</div>'
+                            : '<span class="small text-muted">—</span>') + '</td>'
                         + '<td><span class="badge bg-secondary text-uppercase">' + escapeHtml(v.genre.replace(/_/g, ' ')) + '</span> '
                         + '<span class="badge bg-light text-dark">' + escapeHtml(v.format) + '</span></td>'
                         + '<td>' + badge + '<div class="small text-muted">' + escapeHtml(v.progress_message || '') + '</div></td>'

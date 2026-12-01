@@ -71,7 +71,7 @@ class AiVideoController extends Controller
     public function generate(Request $request)
     {
         $validated = $request->validate([
-            'genre' => 'required|string|in:box_office,upcoming_movies,top_10_movies,actor_biography,filmy_news,horror,action,cartoon,comedy,custom',
+            'genre' => 'required|string|in:box_office,upcoming_movies,top_10_movies,actor_biography,filmy_news,song,horror,action,cartoon,comedy,custom',
             'topic' => 'nullable|string|max:160',
             'custom_script' => 'nullable|string|max:20000',
             'format' => 'nullable|string|in:shorts,landscape',
@@ -119,6 +119,7 @@ class AiVideoController extends Controller
                     'id' => $v->id,
                     'genre' => ucfirst($v->genre),
                     'topic' => $v->topic,
+                    'custom_script' => $v->custom_script,
                     'title' => $v->title ?: ucfirst($v->genre) . ' AI Video',
                     'format' => $v->format,
                     'status' => $v->status,

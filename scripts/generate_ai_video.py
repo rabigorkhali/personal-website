@@ -16,6 +16,7 @@ import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -366,6 +367,14 @@ GENRE_CONFIG = {
             ("That evening, Bobo waved from his favorite sunset cloud with Pip beside him. He had learned the greatest secret in Cloudberry Town: it is never the size of your engines that lifts you up, but the courage inside your heart.", "cute 3D cartoon robot and blue bird waving from a glowing golden sunset cloud"),
         ],
     },
+    "song": {
+        "voice": "en-US-JennyNeural",
+        "rate": "-5%",
+        "pitch": "+0Hz",
+        "style": "cinematic music video, bright stage lights, glossy bollywood and hollywood film look, high detail",
+        "colors": [(120, 30, 150), (230, 60, 110), (250, 200, 80)],
+        "tags": ["song", "music", "lyrics", "originalsong", "lyricvideo", "filmysong"],
+    },
     "comedy": {
         "voice": "en-US-AndrewNeural",
         "rate": "+6%",
@@ -481,8 +490,9 @@ def _ask_llm_chapter(genre: str, topic_text: str, chapter_num: int, total_chapte
         + ('"title" (catchy YouTube title under 70 chars centered on the topic), "description" (2 sentence YouTube description with hashtags), ' if chapter_num == 1 else "")
         + '"summary" (1 sentence summary of this chapter), '
         + f'"scenes" (array of exactly {scenes_per_chapter} objects, each with "narration" of {words_min}-{words_max} words '
-        + 'and "visual" exact Wikipedia/photo search title — if the scene talks about a specific movie, write ONLY "<Movie Name> film", '
-        + 'if an actor write ONLY "<Actor Name>", otherwise 3-5 clean keywords). No markdown fences, JSON only.'
+        + 'and "visual" exact photo search title anchored to the main topic AND this scene\'s narration — '
+        + 'if the scene talks about a specific movie, write "<Movie Name> film", if an actor/person write "<Person Name>", '
+        + 'otherwise combine the main topic with 2-3 visual keywords from the narration (never generic words alone like "box office" or "cinema"). No markdown fences, JSON only.'
     )
 
     for attempt in range(2):
@@ -558,10 +568,473 @@ def split_custom_script_into_scenes(custom_script: str, topic_text: str, genre: 
     }
 
 
+SONG_SECTION_VOICE = {
+    "chorus": ("-2%", "+6Hz"),
+    "bridge": ("-6%", "+3Hz"),
+    "verse": ("-7%", "+0Hz"),
+}
+
+
+def _ask_llm_lyrics(topic_text: str, prompt_text: str) -> dict | None:
+    prompt = (
+        f"Write an original, catchy, rhyming song about: {topic_text or 'a fun filmy story'}. "
+        + (f"Follow these instructions closely: {prompt_text[:1500]}. " if prompt_text else "")
+        + "Structure exactly: Verse 1 (4 lines), Chorus (4 lines), Verse 2 (4 lines), Chorus (4 lines), Bridge (2 lines), Chorus (4 lines). "
+        + "Each line 6-10 words, singable, natural rhythm, rhyming within each verse and chorus. Name the topic in the chorus. Do not put section names inside the text. "
+        + 'Return ONLY valid JSON: {"title": "catchy song title under 70 chars", "description": "2 sentences with hashtags", '
+        + '"lines": [{"section": "verse|chorus|bridge", "text": "lyric line", '
+        + '"visual": "exact Wikipedia/photo search title: for a specific movie write ONLY \'<Movie Name> film\', for an actor write ONLY \'<Actor Name>\', otherwise 3-5 clean keywords"}]}. No markdown fences.'
+    )
+    for attempt in range(2):
+        try:
+            resp = requests.post(
+                "https://text.pollinations.ai/",
+                json={
+                    "messages": [
+                        {"role": "system", "content": "You output strict, valid JSON only."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "model": "openai",
+                    "jsonMode": True,
+                },
+                timeout=60,
+            )
+            if resp.status_code == 200 and resp.text.strip():
+                raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", resp.text.strip(), flags=re.S)
+                data = json.loads(raw)
+                if isinstance(data, dict) and isinstance(data.get("lines"), list) and len(data["lines"]) >= 10:
+                    return data
+        except Exception:
+            pass
+        if attempt == 0:
+            time.sleep(3)
+    return None
+
+
+def _fallback_lyric_lines(topic_text: str) -> list[tuple[str, str, str]]:
+    t = topic_text or "the big screen"
+    raw = [
+        ("verse", "Lights go down and the story starts tonight"),
+        ("verse", f"Every frame is calling out for {t}"),
+        ("verse", "Step into the glow and let the music play"),
+        ("verse", "Hearts beat louder when the curtain moves away"),
+        ("chorus", f"Sing it loud for {t}, let the rhythm rise"),
+        ("chorus", "Every dream on screen is reaching for the skies"),
+        ("chorus", "Hands up high and feel the beat go on"),
+        ("chorus", "This is the night the whole wide world is drawn"),
+        ("verse", "Stories of the stars come rolling in"),
+        ("verse", "Every heartbeat echoes the drum and the din"),
+        ("verse", "Turn it up and let the cinema sing"),
+        ("verse", "Feel the magic that the silver screen can bring"),
+        ("chorus", f"Sing it loud for {t}, let the rhythm rise"),
+        ("chorus", "Every dream on screen is reaching for the skies"),
+        ("chorus", "Hands up high and feel the beat go on"),
+        ("chorus", "This is the night the whole wide world is drawn"),
+    ]
+    return [(sec, text, topic_text or text) for sec, text in raw]
+
+
+def generate_song_script(topic: str | None, custom_script: str | None = None) -> dict:
+    topic_text = (topic or "").strip()
+    prompt_text = (custom_script or "").strip()
+    data = _ask_llm_lyrics(topic_text, prompt_text) or {}
+
+    lines = []
+    for item in (data.get("lines") or [])[:32]:
+        if not isinstance(item, dict):
+            continue
+        text = re.sub(r"\s+", " ", str(item.get("text", ""))).strip()
+        if len(text.split()) >= 3:
+            section = str(item.get("section", "verse")).lower()
+            visual = str(item.get("visual", "")).strip() or text
+            lines.append((section, text, visual))
+    if len(lines) < 10:
+        lines = _fallback_lyric_lines(topic_text)
+        data = {}
+
+    title = str(data.get("title") or "").strip() or f"{(topic_text or 'Filmy Song')[:60]} | Official Song"
+    description = str(data.get("description") or "").strip() or f"{title}\n\n#song #bollywood #hollywood"
+    cfg = GENRE_CONFIG["song"]
+    return {
+        "title": title[:90],
+        "description": description,
+        "tags": list(dict.fromkeys(cfg["tags"] + ([topic_text] if topic_text else []))),
+        "scenes": [(text, visual) for _, text, visual in lines],
+        "voice_styles": [SONG_SECTION_VOICE.get(sec, SONG_SECTION_VOICE["verse"]) for sec, _, _ in lines],
+    }
+
+
+def mux_song_backing(ffmpeg_exe: str, joined_mp4: str, output_mp4: str, total_sec: float, tmp: str):
+    """Synthesize a simple chord-progression beat (pad, bass, kick, hat) and mix it under the sung vocals."""
+    import wave
+
+    import numpy as np
+
+    sr = 44100
+    beat = 60.0 / 96
+    bar = 4 * beat
+    n = int((total_sec + 2) * sr)
+    out = np.zeros(n, dtype=np.float32)
+    rng = np.random.default_rng(7)
+    chords = [(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62)]  # Am F C G
+
+    def hz(midi: int) -> float:
+        return 440.0 * 2 ** ((midi - 69) / 12)
+
+    def add(start: float, arr: np.ndarray):
+        s = int(start * sr)
+        e = min(n, s + len(arr))
+        if e > s:
+            out[s:e] += arr[: e - s]
+
+    for b in range(int(total_sec / bar) + 2):
+        base = b * bar
+        chord = chords[b % len(chords)]
+        t = np.arange(int(bar * sr)) / sr
+        pad_env = np.minimum(1.0, t / 0.5) * np.minimum(1.0, np.maximum(0.0, (bar - t) / 0.4))
+        pad = sum(np.sin(2 * np.pi * hz(m) * t) for m in chord) * 0.03
+        add(base, (pad * pad_env).astype(np.float32))
+
+        for k in range(4):
+            bt = np.arange(int(beat * 0.9 * sr)) / sr
+            bass = (np.sin(2 * np.pi * hz(chord[0] - 12) * bt) + 0.3 * np.sin(2 * np.pi * hz(chord[0] - 12) * 2 * bt)) * np.exp(-bt * 6) * 0.2
+            add(base + k * beat, bass.astype(np.float32))
+
+            hat_t = np.arange(int(0.05 * sr)) / sr
+            hat_noise = rng.standard_normal(len(hat_t))
+            hat = np.diff(hat_noise, prepend=0.0) * np.exp(-hat_t * 80) * 0.08
+            add(base + k * beat, hat.astype(np.float32))
+            add(base + (k + 0.5) * beat, hat.astype(np.float32))
+
+            if k in (0, 2):
+                kt = np.arange(int(0.25 * sr)) / sr
+                phase = 2 * np.pi * (45 * kt + 65 * (1 - np.exp(-kt * 20)) / 20)
+                add(base + k * beat, (np.sin(phase) * np.exp(-kt * 12) * 0.5).astype(np.float32))
+
+    peak = float(np.max(np.abs(out))) or 1.0
+    pcm = (out / peak * 0.8 * 32767).astype(np.int16)
+    backing = os.path.join(tmp, "backing.wav")
+    with wave.open(backing, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm.tobytes())
+
+    subprocess.run(
+        [
+            ffmpeg_exe,
+            "-y",
+            "-i", joined_mp4,
+            "-i", backing,
+            "-filter_complex",
+            "[0:a]volume=1.3[v];[1:a]volume=0.35,aformat=channel_layouts=stereo[m];"
+            "[v][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[a]",
+            "-map", "0:v",
+            "-map", "[a]",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "160k",
+            "-movflags", "+faststart",
+            output_mp4,
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def is_movie_list_topic(topic: str, prompt: str = "") -> bool:
+    """Detect topics that should be a movie-by-movie list with budget / box office cards."""
+    text = f"{topic} {prompt}".lower()
+    if not re.search(r"\b(movies?|films?|filmography|blockbusters?|flops?)\b", text):
+        return False
+    return bool(
+        re.search(
+            r"\b(budget|box\s*office|collection|filmography|list|all|countdown|ranked?|top\s+\d+|"
+            r"hit|disaster|biggest|every|complete|\d{4}\s*[–\-]\s*\d{4})\b",
+            text,
+        )
+    )
+
+
+def _extract_list_count(topic: str, prompt: str = "", long_form: bool = True) -> int | None:
+    text = f"{topic} {prompt}"
+    m = re.search(r"\b(?:top|best|worst|biggest|list)\s+(\d{1,2})\b", text, flags=re.I)
+    if not m:
+        m = re.search(r"\b(\d{1,2})\s+(?:movies?|films?|blockbusters?|flops?)\b", text, flags=re.I)
+    if m:
+        return max(3, min(20 if long_form else 10, int(m.group(1))))
+    if re.search(r"\b(all|complete|every|filmography|\d{4}\s*[–\-]\s*\d{4})\b", text, flags=re.I):
+        return None  # uncapped / year-range list
+    return 10 if long_form else 5
+
+
+def _extract_actor_from_movie_topic(topic: str) -> str:
+    t = (topic or "").strip()
+    m = re.search(
+        r"^(.+?)\s+(?:movies?|films?|filmography|blockbusters?|flops?)\b",
+        t,
+        flags=re.I,
+    )
+    if m:
+        name = re.sub(r"\b(top|best|worst|biggest|hit|disaster|\d+)\b", " ", m.group(1), flags=re.I)
+        name = re.sub(r"\s+", " ", name).strip(" :-|")
+        if len(name) >= 3:
+            return name
+    cleaned = _extract_clean_topic(topic)
+    return cleaned or t.split("|")[0].strip()[:60]
+
+
+def _ask_llm_movie_batch(actor: str, topic_text: str, prompt_text: str, year_from: int | None, year_to: int | None, count: int | None) -> list[dict]:
+    year_clause = ""
+    if year_from and year_to:
+        year_clause = f"Only include films released between {year_from} and {year_to} (inclusive). "
+    elif year_from:
+        year_clause = f"Only include films released from {year_from} onward. "
+    count_clause = (
+        f"Return up to {count} movies (as many real titles as fit the request, never invent fake placeholder titles). "
+        if count
+        else "Return as many real lead/starring films as you can in this range (max 15 for this batch). "
+    )
+    prompt = (
+        f"Create a factual Bollywood/Hollywood movie list for video cards about: {topic_text}. "
+        f"Focus on actor/star: {actor}. Include only theatrical feature films where {actor} is a lead or major billed star. "
+        f"{year_clause}{count_clause}Order by release year ascending. "
+        + (f"Extra instructions: {prompt_text[:800]}. " if prompt_text else "")
+        + "For EACH movie include approximate budget and box office collection in crore ₹ (India) or USD when that market fits. "
+        "If exact figures are uncertain, use the best widely reported estimate like '₹X crore (est.)'. Never invent movie titles. "
+        'Return ONLY valid JSON: {"movies":[{"title":"Exact Movie Name","year":1994,"budget":"₹12 crore","box_office":"₹55 crore","note":"optional 3-6 word note"}]}. '
+        "No markdown fences."
+    )
+    for attempt in range(2):
+        try:
+            resp = requests.post(
+                "https://text.pollinations.ai/",
+                json={
+                    "messages": [
+                        {"role": "system", "content": "You output strict, valid JSON only with realistic film data."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "model": "openai",
+                    "jsonMode": True,
+                },
+                timeout=70,
+            )
+            if resp.status_code == 200 and resp.text.strip():
+                raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", resp.text.strip(), flags=re.S)
+                data = json.loads(raw)
+                movies = data.get("movies") if isinstance(data, dict) else None
+                if isinstance(movies, list) and movies:
+                    cleaned = []
+                    for m in movies:
+                        if not isinstance(m, dict):
+                            continue
+                        title = re.sub(r"\s+", " ", str(m.get("title", "")).strip())
+                        if len(title) < 2:
+                            continue
+                        year = m.get("year")
+                        try:
+                            year = int(year) if year is not None else None
+                        except Exception:
+                            year = None
+                        cleaned.append(
+                            {
+                                "title": title,
+                                "year": year,
+                                "budget": str(m.get("budget") or "N/A").strip()[:40],
+                                "box_office": str(m.get("box_office") or "N/A").strip()[:40],
+                                "note": str(m.get("note") or "").strip()[:60],
+                            }
+                        )
+                    if cleaned:
+                        return cleaned
+        except Exception:
+            pass
+        if attempt == 0:
+            time.sleep(2)
+    return []
+
+
+def generate_movie_list_script(genre: str, topic: str | None, long_form: bool, custom_script: str | None = None) -> dict:
+    cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
+    topic_text = (topic or "").strip()
+    prompt_text = (custom_script or "").strip()
+    actor = _extract_actor_from_movie_topic(topic_text) or "Bollywood"
+    wanted = _extract_list_count(topic_text, prompt_text, long_form)
+    max_movies = 50 if long_form else 12
+
+    year_from = year_to = None
+    ym = re.search(r"(19\d{2}|20\d{2})\s*[–\-]\s*(19\d{2}|20\d{2})", topic_text)
+    if ym:
+        year_from, year_to = int(ym.group(1)), int(ym.group(2))
+        if year_from > year_to:
+            year_from, year_to = year_to, year_from
+
+    movies: list[dict] = []
+
+    def _dedupe(items: list[dict]) -> list[dict]:
+        seen = set()
+        unique = []
+        for m in items:
+            key = re.sub(r"[^a-z0-9]", "", m["title"].lower())
+            if key and key not in seen:
+                seen.add(key)
+                unique.append(m)
+        return unique
+
+    if wanted is not None:
+        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, year_from, year_to, wanted)
+    else:
+        # Full filmography / year-range: one broad call first, then fill gaps by decade if needed
+        target = max_movies if (year_from and year_to) else (30 if long_form else 10)
+        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, year_from, year_to, min(40, target))
+        movies = _dedupe(movies)
+        if year_from and year_to and len(movies) < 12:
+            cursor = year_from
+            while cursor <= year_to and len(movies) < max_movies:
+                batch_to = min(cursor + 7, year_to)
+                batch = _ask_llm_movie_batch(actor, topic_text, prompt_text, cursor, batch_to, 12)
+                movies.extend(batch)
+                movies = _dedupe(movies)
+                cursor = batch_to + 1
+                time.sleep(2)
+
+    movies = _dedupe(movies)[:max_movies]
+
+    if not movies:
+        # Last resort: shorter list without year filter so the video is still movie-list style
+        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, None, None, 12 if long_form else 5)
+        movies = _dedupe(movies)[:max_movies]
+
+    scenes = []
+    movie_cards = []
+    # Intro
+    range_txt = f" from {year_from} to {year_to}" if year_from and year_to else ""
+    intro = (
+        f"Here is the complete list of {actor} movies{range_txt}, with each film's budget and box office collection."
+        if wanted is None
+        else f"Counting down {len(movies)} {actor} movies with budget and box office collection for each film."
+    )
+    scenes.append((intro, f"{actor}"))
+    movie_cards.append(None)
+
+    for i, m in enumerate(movies, start=1):
+        year_bit = f" ({m['year']})" if m.get("year") else ""
+        note_bit = f" {m['note']}." if m.get("note") else ""
+        narr = (
+            f"Number {i}: {m['title']}{year_bit}. "
+            f"Budget {m['budget']}. Box office collection {m['box_office']}.{note_bit}"
+        )
+        scenes.append((narr, f"{m['title']} film"))
+        movie_cards.append(
+            {
+                "title": m["title"],
+                "year": m.get("year"),
+                "budget": m["budget"],
+                "box_office": m["box_office"],
+                "index": i,
+            }
+        )
+
+    # Conclusion
+    scenes.append(
+        (
+            f"That covers {len(movies)} {actor} movies{range_txt} with budgets and box office collections. "
+            f"Which film surprised you the most? Comment below.",
+            f"{actor}",
+        )
+    )
+    movie_cards.append(None)
+
+    title = topic_text[:90] if topic_text else f"{actor} Movies: Budget & Box Office"
+    description = (
+        f"{title}\n\nMovie-by-movie budgets and box office collections for {actor}. "
+        f"#bollywood #boxoffice #filmography #{actor.replace(' ', '')}"
+    )
+    return {
+        "title": title,
+        "description": description,
+        "tags": list(dict.fromkeys(cfg["tags"] + ["filmography", "boxoffice", actor] + ([topic_text] if topic_text else []))),
+        "scenes": scenes,
+        "movie_cards": movie_cards,
+    }
+
+
+def make_movie_stat_card(base_img_path: str, out_path: str, card: dict, width: int, height: int, genre: str):
+    """Overlay movie title + Budget + Box Office text on the poster for list videos."""
+    cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
+    accent = cfg["colors"][2]
+    title = str(card.get("title") or "Movie")
+    year = card.get("year")
+    budget = str(card.get("budget") or "N/A")
+    box_office = str(card.get("box_office") or "N/A")
+    index = card.get("index")
+    heading = f"#{index}  {title}" if index else title
+    if year:
+        heading = f"{heading}  ({year})"
+
+    with Image.open(base_img_path).convert("RGBA") as base:
+        base = ImageOps.fit(base, (width, height), method=Image.Resampling.LANCZOS, centering=(0.5, 0.3))
+        # Bottom gradient so stats stay readable
+        overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        for y in range(int(height * 0.48), height):
+            a = int(210 * ((y - height * 0.48) / (height * 0.52)))
+            od.line([(0, y), (width, y)], fill=(0, 0, 0, min(220, a)))
+        img = Image.alpha_composite(base, overlay)
+        draw = ImageDraw.Draw(img)
+
+        title_size = max(34, int(width * 0.042)) if width >= height else max(30, int(width * 0.055))
+        stat_size = max(28, int(width * 0.034)) if width >= height else max(26, int(width * 0.045))
+        title_font = stat_font = None
+        for fp in (
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        ):
+            if os.path.exists(fp):
+                title_font = ImageFont.truetype(fp, title_size)
+                stat_font = ImageFont.truetype(fp, stat_size)
+                break
+        if title_font is None:
+            title_font = ImageFont.load_default()
+            stat_font = title_font
+
+        max_chars = 34 if width >= height else 22
+        lines = textwrap.wrap(heading, width=max_chars)[:2]
+        pad = 28 if width >= height else 22
+        box_h = pad * 2 + len(lines) * int(title_size * 1.2) + int(stat_size * 1.25) * 2 + 10
+        box_y = height - box_h - (36 if width >= height else 90)
+        box_x1 = int(width * 0.05)
+        box_x2 = int(width * 0.95)
+        draw.rounded_rectangle(
+            [box_x1, box_y, box_x2, box_y + box_h],
+            radius=18,
+            fill=(8, 8, 16, 210),
+            outline=(accent[0], accent[1], accent[2], 230),
+            width=4,
+        )
+        y = box_y + pad
+        for line in lines:
+            draw.text((box_x1 + pad + 2, y + 2), line, font=title_font, fill=(0, 0, 0, 220))
+            draw.text((box_x1 + pad, y), line, font=title_font, fill=(255, 255, 255, 255))
+            y += int(title_size * 1.2)
+        y += 6
+        for label, value in (("Budget", budget), ("Box Office", box_office)):
+            txt = f"{label}:  {value}"
+            draw.text((box_x1 + pad + 2, y + 2), txt, font=stat_font, fill=(0, 0, 0, 200))
+            draw.text((box_x1 + pad, y), txt, font=stat_font, fill=(255, 230, 140, 255))
+            y += int(stat_size * 1.25)
+
+        img.convert("RGB").save(out_path, "JPEG", quality=94)
+
+
 def generate_script(genre: str, topic: str | None, long_form: bool, custom_script: str | None = None) -> dict:
     cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
     topic_text = (topic or "").strip()
     prompt_text = (custom_script or "").strip()
+
+    if is_movie_list_topic(topic_text, prompt_text):
+        return generate_movie_list_script(genre, topic_text, long_form, prompt_text)
 
     # Combine topic + user prompt so the AI writes a clean, polished video covering the full prompt
     if topic_text and prompt_text:
@@ -667,6 +1140,7 @@ BAD_IMG_DOMAINS = (
     "pngtree.com", "vecteezy.com", "shutterstock.com", "gettyimages.com",
     "istockphoto.com", "dreamstime.com", "123rf.com", "alamy.com",
     "clipart", "easydrawingguides.com", "freepik.com", "depositphotos.com",
+    "imimg.com", "indiamart.com", "publicdomainpictures.net", "amazon.com/images/i/",
 )
 
 
@@ -792,68 +1266,157 @@ def _search_wikimedia_images(query: str, used_urls: set) -> list[str]:
         return []
 
 
-def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path: str, idx: int, api_key: str | None = None, topic: str = "", used_urls: set | None = None):
+STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "into", "about", "your", "their", "there",
+    "where", "when", "what", "which", "while", "after", "before", "over", "under", "between",
+    "through", "during", "without", "within", "along", "across", "behind", "beyond", "around",
+    "have", "has", "had", "been", "were", "was", "are", "will", "would", "could", "should",
+    "make", "made", "take", "took", "give", "gave", "come", "came", "goes", "went", "just",
+    "more", "most", "some", "many", "much", "very", "also", "even", "only", "still", "every",
+    "than", "then", "them", "they", "here", "back", "down", "once", "each", "both", "such",
+    "number", "five", "four", "three", "two", "one", "top", "best", "next", "first", "last",
+    "today", "welcome", "watch", "video", "story", "scene", "really", "actually", "almost",
+}
+
+
+def extract_caption_keywords(caption: str) -> list[str]:
+    """Extract clean proper-noun phrases and meaningful keywords from a scene's caption."""
+    if not caption:
+        return []
+    queries = []
+    # 1. Multi-word Proper Nouns (e.g. "Shah Rukh Khan", "Top Gun Maverick", "Leonardo DiCaprio")
+    proper_phrases = re.findall(r"\b[A-Z][a-zA-Z0-9']+(?:\s+[A-Z][a-zA-Z0-9']+){1,3}\b", caption)
+    for phrase in proper_phrases:
+        clean = phrase.strip()
+        if len(clean) >= 4 and clean.lower() not in STOPWORDS:
+            queries.append(clean)
+
+    # 2. Meaningful content keywords (non-stopword words, prioritizing longer nouns)
+    words = [
+        w for w in re.sub(r"[^a-zA-Z0-9\s]", " ", caption).split()
+        if len(w) > 3 and w.lower() not in STOPWORDS
+    ]
+    if words:
+        queries.append(" ".join(words[:4]))
+        if len(words) > 4:
+            queries.append(" ".join(words[2:6]))
+    return list(dict.fromkeys(queries))
+
+
+def _extract_clean_topic(topic: str) -> str:
+    if not topic or not topic.strip():
+        return ""
+    raw_topic = re.split(r"[:—\-|]", topic)[0].strip()
+    stripped = re.sub(
+        r"\b(box\s+office|collections?|biography|report|today|upcoming|movies?|films?|best|top\s*\d+|"
+        r"of|latest|news|roundup|songs?|lyrics|reasons?|how|why|got|destroyed|explained|review|"
+        r"story|facts|about|the|singer|actor|actress|day\s*\d+|\d+\s+reasons?)\b",
+        " ",
+        raw_topic,
+        flags=re.I,
+    )
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    return stripped if len(stripped) >= 3 else raw_topic
+
+
+def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path: str, idx: int, api_key: str | None = None, topic: str = "", used_urls: set | None = None, caption: str = ""):
     if used_urls is None:
         used_urls = set()
 
-    # Build a clean, photo-focused search query from the scene prompt + topic
     genre_hint = {
         "box_office": "Bollywood Hollywood movie theater",
         "upcoming_movies": "Bollywood Hollywood movie",
         "top_10_movies": "cinema movie scene",
         "actor_biography": "actor celebrity red carpet",
         "filmy_news": "Bollywood Hollywood cinema",
+        "song": "music stage concert",
     }.get(genre, genre)
 
-    # Prioritize the scene's exact visual prompt (e.g. "Top Gun Maverick film") so each movie gets its own poster!
-    clean_visual = re.sub(r"[^a-zA-Z0-9\s\-']", " ", prompt).strip()
-    short_words = [w for w in clean_visual.split() if len(w) > 2]
-    queries = []
-    if clean_visual:
-        queries.append(" ".join(clean_visual.split()[:6]))
-    if topic:
-        clean_topic = re.split(r"[:—\-|]", topic)[0].strip()
-        clean_topic = re.sub(r"\b(biography|collection|report|today|upcoming|movies|movie|best|top\s*\d+|of|latest|news|roundup)\b", "", clean_topic, flags=re.I).strip()
-        if len(clean_topic) >= 3:
-            queries.append(clean_topic)
-        else:
-            queries.append(topic.strip())
-    if short_words:
-        queries.append(" ".join(short_words[:3]))
-    queries.append(genre_hint)
-    queries.append("cinema movie theater")
+    topic_suffix = {
+        "box_office": "movie poster still",
+        "upcoming_movies": "movie poster still",
+        "top_10_movies": "movie scene poster",
+        "actor_biography": "actor photo",
+        "filmy_news": "movie actor photo",
+        "song": "photo",
+    }.get(genre, "photo")
+
+    clean_topic = _extract_clean_topic(topic)
+
+    # 1. Subject from LLM visual field + topic + proper nouns & keywords from narration
+    clean_visual = re.sub(r"[^a-zA-Z0-9\s\-':]", " ", prompt).strip()
+    v_short = " ".join(clean_visual.split()[:6]) if clean_visual else ""
+    proper_nouns = [
+        p.strip() for p in re.findall(r"\b[A-Z][a-zA-Z0-9']+(?:\s+[A-Z][a-zA-Z0-9']+){1,3}\b", caption)
+        if len(p.strip()) >= 4 and p.strip().lower() not in STOPWORDS
+    ]
+    caption_queries = extract_caption_keywords(caption)
+
+    def _is_named_entity(text: str) -> bool:
+        return bool(text and (re.search(r"\bfilm\b", text, flags=re.I) or re.search(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+", text)))
+
+    wiki_queries = []
+    if clean_topic:
+        if v_short and clean_topic.lower() not in v_short.lower():
+            wiki_queries.append(f"{clean_topic} {v_short}")
+            if _is_named_entity(v_short):
+                wiki_queries.append(v_short)
+        elif v_short:
+            wiki_queries.append(v_short)
+        if genre in ("box_office", "upcoming_movies", "top_10_movies", "filmy_news"):
+            wiki_queries.append(f"{clean_topic} film")
+        wiki_queries.append(clean_topic)
+        for pn in proper_nouns[:3]:
+            if clean_topic.lower() not in pn.lower():
+                wiki_queries.append(f"{clean_topic} {pn}")
+            if re.search(r"\b(movie|film|box office|blockbuster|sequel|directed|cinema|poster)\b", caption, flags=re.I):
+                wiki_queries.append(f"{pn} film")
+            wiki_queries.append(pn)
+    else:
+        if v_short:
+            wiki_queries.append(v_short)
+        for pn in proper_nouns[:3]:
+            if re.search(r"\b(movie|film|box office|blockbuster|sequel|directed|cinema|poster)\b", caption, flags=re.I):
+                wiki_queries.append(f"{pn} film")
+            wiki_queries.append(pn)
+    wiki_queries = list(dict.fromkeys(q for q in wiki_queries if q))
+
+    bing_queries = []
+    if clean_topic:
+        if v_short and clean_topic.lower() not in v_short.lower():
+            bing_queries.append(f"{clean_topic} {v_short}")
+        for cq in caption_queries[:2]:
+            if clean_topic.lower() not in cq.lower():
+                bing_queries.append(f"{clean_topic} {cq}")
+        bing_queries.append(f"{clean_topic} {topic_suffix}")
+        bing_queries.append(clean_topic)
+    else:
+        if v_short:
+            bing_queries.append(v_short)
+        for cq in caption_queries[:2]:
+            bing_queries.append(cq)
+        bing_queries.append(genre_hint)
+    bing_queries = list(dict.fromkeys(q for q in bing_queries if q))
 
     dl_headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     }
     wiki_headers = {"User-Agent": "FilmyNewsVideoBot/1.0 (https://rabigorkhali.com.np)"}
 
-    # 1. Try Wikimedia Commons HD photos first (real 1000px+ DSLR photos that fill the screen crisply)
-    for q in queries[:3]:
-        for u in _search_wikimedia_images(q, used_urls)[:6]:
+    # 1. Wikipedia pageimages FIRST: exact official movie posters & actor portraits anchored to topic + narration
+    for q in wiki_queries[:5]:
+        for u in _search_wikipedia_images(q, used_urls)[:2]:
             try:
                 r = requests.get(u, headers=wiki_headers, timeout=10)
                 if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                    if _save_fitted_photo(r.content, out_path, width, height, min_w=800, min_h=450):
+                    if _save_fitted_photo(r.content, out_path, width, height, min_w=200, min_h=200):
                         used_urls.add(u)
                         return
             except Exception:
                 continue
 
-    # 2. Try Wikipedia pageimages (official movie posters & actor portraits; allow >= 300px for posters)
-    for q in queries[:2]:
-        for u in _search_wikipedia_images(q, used_urls)[:3]:
-            try:
-                r = requests.get(u, headers=wiki_headers, timeout=10)
-                if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                    if _save_fitted_photo(r.content, out_path, width, height, min_w=300, min_h=300):
-                        used_urls.add(u)
-                        return
-            except Exception:
-                continue
-
-    # 2. Try real internet JPEG photos via Bing Images
-    for q in queries[:2]:
+    # 2. Bing Images anchored to topic + narration (real modern movie stills, posters, actor photos)
+    for q in bing_queries[:4]:
         for u in _search_bing_images(q, used_urls)[:6]:
             try:
                 r = requests.get(u, headers=dl_headers, timeout=10)
@@ -864,10 +1427,35 @@ def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path
             except Exception:
                 continue
 
-    # 3. Optional Pollinations AI if API key is configured
+    # 3. Wikimedia Commons HD photos anchored to topic + narration
+    for q in (wiki_queries[:2] + bing_queries[:2]):
+        for u in _search_wikimedia_images(q, used_urls)[:5]:
+            try:
+                r = requests.get(u, headers=wiki_headers, timeout=10)
+                if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+                    if _save_fitted_photo(r.content, out_path, width, height, min_w=700, min_h=400):
+                        used_urls.add(u)
+                        return
+            except Exception:
+                continue
+
+    # 4. If all unused topic images were already used in earlier scenes, reuse a verified topic image instead of unrelated stock
+    if clean_topic:
+        for q in (f"{clean_topic} film", clean_topic):
+            for u in _search_wikipedia_images(q, set())[:2]:
+                try:
+                    r = requests.get(u, headers=wiki_headers, timeout=10)
+                    if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+                        if _save_fitted_photo(r.content, out_path, width, height, min_w=200, min_h=200):
+                            return
+                except Exception:
+                    continue
+
+    # 5. Optional Pollinations AI if API key is configured
     if api_key:
         cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
-        encoded = urllib.parse.quote(f"{prompt}, {cfg['style']}")
+        ai_prompt = f"{clean_topic}, {prompt}" if clean_topic and clean_topic.lower() not in prompt.lower() else prompt
+        encoded = urllib.parse.quote(f"{ai_prompt}, {cfg['style']}")
         url = f"https://gen.pollinations.ai/image/{encoded}?width={width}&height={height}&seed={random.randint(1000,999999)}&nologo=true"
         try:
             r = requests.get(url, headers={"Authorization": f"Bearer {api_key}"}, timeout=60)
@@ -1006,7 +1594,8 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
     long_form = fmt != "shorts"
     width, height = (1280, 720) if long_form else (720, 1280)
 
-    script = generate_script(genre, topic, long_form, custom_script)
+    is_song = genre == "song"
+    script = generate_song_script(topic, custom_script) if is_song else generate_script(genre, topic, long_form, custom_script)
     os.makedirs(os.path.dirname(os.path.abspath(output_mp4)), exist_ok=True)
 
     total = 0.0
@@ -1057,20 +1646,38 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
         )
         segment_files.append(thumb_seg)
         total += 3.0
+        movie_cards = script.get("movie_cards") or []
         for idx, (narration, visual_prompt) in enumerate(script["scenes"]):
             img_path = os.path.join(tmp, f"scene_{idx}.jpg")
             mp3_path = os.path.join(tmp, f"scene_{idx}.mp3")
             ass_path = os.path.join(tmp, f"scene_{idx}.ass")
             seg_path = os.path.join(tmp, f"seg_{idx}.mp4")
+            card = movie_cards[idx] if idx < len(movie_cards) else None
 
-            fetch_scene_image(visual_prompt, genre, width, height, img_path, idx, api_key, topic or "", used_urls)
+            # For movie-list cards, search by exact film title so each scene shows that movie's poster
+            image_topic = f"{visual_prompt}" if card else (topic or "")
+            fetch_scene_image(
+                visual_prompt,
+                genre,
+                width,
+                height,
+                img_path,
+                idx,
+                api_key,
+                image_topic,
+                used_urls,
+                caption=narration if not card else f"{visual_prompt} movie poster",
+            )
+            if card:
+                card_path = os.path.join(tmp, f"scene_{idx}_card.jpg")
+                make_movie_stat_card(img_path, card_path, card, width, height, genre)
+                img_path = card_path
 
-            asyncio.run(synth_audio(narration, cfg["voice"], cfg["rate"], cfg["pitch"], mp3_path))
+            s_rate, s_pitch = script["voice_styles"][idx] if script.get("voice_styles") else (cfg["rate"], cfg["pitch"])
+            asyncio.run(synth_audio(narration, cfg["voice"], s_rate, s_pitch, mp3_path))
             dur = max(2.8, get_audio_duration(ffmpeg_exe, mp3_path) + 0.4)
             total += dur
             print(f"scene {idx + 1}/{len(script['scenes'])} {dur:.1f}s (total {total:.1f}s)", file=sys.stderr, flush=True)
-
-            write_scene_ass(ass_path, narration, dur, width, height)
 
             fps = 24
             frames = int(dur * fps)
@@ -1079,8 +1686,13 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
             else:
                 zp = f"zoompan=z='if(lte(on,1),1.12,max(1.0,zoom-0.0005))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
 
-            ass_escaped = ass_path.replace("\\", "/").replace(":", "\\:")
-            vf = f"scale={width}:{height},{zp},ass='{ass_escaped}'"
+            if card:
+                # Stats already burned onto the poster — skip captions so the card stays clean
+                vf = f"scale={width}:{height},{zp}"
+            else:
+                write_scene_ass(ass_path, narration, dur, width, height)
+                ass_escaped = ass_path.replace("\\", "/").replace(":", "\\:")
+                vf = f"scale={width}:{height},{zp},ass='{ass_escaped}'"
 
             cmd = [
                 ffmpeg_exe,
@@ -1145,6 +1757,7 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
             for seg in segment_files:
                 f.write(f"file '{seg}'\n")
 
+        joined_mp4 = os.path.join(tmp, "joined.mp4")
         subprocess.run(
             [
                 ffmpeg_exe,
@@ -1154,12 +1767,16 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
                 "-i", concat_list,
                 "-c", "copy",
                 "-movflags", "+faststart",
-                output_mp4,
+                joined_mp4,
             ],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        if is_song:
+            mux_song_backing(ffmpeg_exe, joined_mp4, output_mp4, total, tmp)
+        else:
+            shutil.copyfile(joined_mp4, output_mp4)
 
     print(f"DONE total_duration={total / 60:.1f}min scenes={len(script['scenes'])}", file=sys.stderr, flush=True)
 
