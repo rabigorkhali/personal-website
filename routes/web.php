@@ -57,6 +57,7 @@ Route::get('/fun-viral-tools', [FrontendController::class, 'funViralTools'])->na
 Route::post('/api/fun-viral/{tool}', [FrontendController::class, 'funViralApi'])->name('api.fun-viral');
 Route::get('/free-file-converter', [FileConverterController::class, 'index'])->name('frontend.file-converter');
 Route::post('/api/free-file-converter', [FileConverterController::class, 'convert'])->name('api.file-converter');
+Route::get('/proposal', [FrontendController::class, 'proposal'])->name('frontend.proposal');
 
 // SEO Routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
@@ -97,6 +98,7 @@ Route::prefix(getSystemPrefix())->middleware(['auth', 'permission.routes', 'log'
     Route::post('/ai-video/{aiVideo}/upload-tiktok', [AiVideoController::class, 'uploadTiktok'])->name('ai-video.upload-tiktok');
     Route::get('/ai-video/{aiVideo}/download', [AiVideoController::class, 'download'])->name('ai-video.download');
     Route::get('/ai-video/{aiVideo}/stream', [AiVideoController::class, 'stream'])->name('ai-video.stream');
+    Route::post('/ai-video/{aiVideo}/delete-file', [AiVideoController::class, 'deleteFile'])->name('ai-video.delete-file');
     Route::post('/ai-video/bulk-delete', [AiVideoController::class, 'bulkDelete'])->name('ai-video.bulk-delete');
     Route::get('/backup-database', [HomeController::class, 'backupDatabase'])->name('backup.database');
     Route::get('/backup-project', [HomeController::class, 'backupProject'])->name('backup.project');

@@ -693,4 +693,12 @@ class FrontendController extends Controller
 
         return response()->json($result, !empty($result['error']) ? 422 : 200);
     }
+
+    /**
+     * Investor proposal — Nepal job portal (Word/PDF downloadable).
+     */
+    public function proposal()
+    {
+        return view('frontend.proposal');
+    }
 }

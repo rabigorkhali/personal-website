@@ -183,6 +183,27 @@ class YouTubeService
         ];
     }
 
+    public function uploadThumbnail(YoutubeChannel $channel, string $videoId, string $thumbnailPath): bool
+    {
+        if (!$videoId || !is_file($thumbnailPath)) {
+            return false;
+        }
+
+        $accessToken = $this->getValidAccessToken($channel);
+        $mime = str_ends_with(strtolower($thumbnailPath), '.png') ? 'image/png' : 'image/jpeg';
+        $binary = file_get_contents($thumbnailPath);
+        if ($binary === false || $binary === '') {
+            return false;
+        }
+
+        $res = Http::withToken($accessToken)
+            ->timeout(120)
+            ->withBody($binary, $mime)
+            ->post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=' . urlencode($videoId));
+
+        return $res->successful();
+    }
+
     public function deleteVideo(YoutubeChannel $channel, string $videoId): array
     {
         $accessToken = $this->getValidAccessToken($channel);

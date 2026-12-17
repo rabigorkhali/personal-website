@@ -161,6 +161,7 @@
 
                                                     @if($video->video_path)
                                                         <a href="{{ route('ai-video.download', $video->id) }}" class="btn btn-sm btn-outline-secondary me-1 mb-1">Download MP4</a>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger me-1 mb-1" onclick="submitDeleteFile('{{ route('ai-video.delete-file', $video->id) }}')">Delete Video</button>
                                                         <div class="mt-2">
                                                             <video controls preload="metadata" style="width: 220px; max-height: 125px; border-radius: 6px; background: #000;" src="{{ route('ai-video.stream', $video->id) }}"></video>
                                                         </div>
@@ -291,6 +292,11 @@
                 f.submit();
             };
 
+            window.submitDeleteFile = function (url) {
+                if (!confirm('Delete this video file only? The database record will be kept.')) return;
+                submitSingleUpload(url);
+            };
+
             function syncBulkUi() {
                 const boxes = Array.from(document.querySelectorAll('.video-checkbox'));
                 const checkedCount = boxes.filter(b => b.checked).length;
@@ -359,6 +365,9 @@
                     }
                     if (v.download_url) {
                         actions += '<a href="' + escapeHtml(v.download_url) + '" class="btn btn-sm btn-outline-secondary me-1 mb-1">Download MP4</a>';
+                        if (v.delete_file_url) {
+                            actions += '<button type="button" class="btn btn-sm btn-outline-danger me-1 mb-1" onclick="submitDeleteFile(\'' + escapeHtml(v.delete_file_url) + '\')">Delete Video</button>';
+                        }
                         if (v.stream_url) {
                             actions += '<div class="mt-2"><video controls preload="metadata" style="width: 220px; max-height: 125px; border-radius: 6px; background: #000;" src="' + escapeHtml(v.stream_url) + '"></video></div>';
                         }

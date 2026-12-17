@@ -235,6 +235,7 @@ class AiVideoController extends Controller
                     'error_message' => $v->error_message,
                     'download_url' => $v->video_path ? route('ai-video.download', $v->id) : null,
                     'stream_url' => $v->video_path ? route('ai-video.stream', $v->id) : null,
+                    'delete_file_url' => $v->video_path ? route('ai-video.delete-file', $v->id) : null,
                     'upload_url' => $v->video_path && !$v->youtube_url ? route('ai-video.upload', $v->id) : null,
                     'facebook_upload_url' => $v->video_path && !$v->facebook_url ? route('ai-video.upload-facebook', $v->id) : null,
                     'tiktok_upload_url' => $v->video_path && !$v->tiktok_url ? route('ai-video.upload-tiktok', $v->id) : null,
@@ -270,6 +271,11 @@ class AiVideoController extends Controller
                 $aiVideo->tags ?? [$aiVideo->genre, 'shorts'],
                 $aiVideo->privacy ?: 'public'
             );
+
+            $thumbPath = preg_replace('/\.mp4$/i', '_thumb.jpg', $filePath);
+            if (is_string($thumbPath) && is_file($thumbPath)) {
+                $youtube->uploadThumbnail($channel, $uploaded['id'], $thumbPath);
+            }
 
             // Keep local MP4 so the same video can still be posted to Facebook / TikTok
             $aiVideo->update([
@@ -388,6 +394,26 @@ class AiVideoController extends Controller
 
         $name = Str::slug($aiVideo->title ?: ('ai-' . $aiVideo->genre . '-video')) . '.mp4';
         return response()->download($filePath, $name);
+    }
+
+    public function deleteFile(AiVideo $aiVideo)
+    {
+        if ($aiVideo->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        if (!$aiVideo->video_path) {
+            return redirect()->route('ai-videos.index')->with('error', 'No video file to delete.');
+        }
+
+        $filePath = storage_path('app/public/' . $aiVideo->video_path);
+        if (is_file($filePath)) {
+            @unlink($filePath);
+        }
+
+        $aiVideo->update(['video_path' => null]);
+
+        return redirect()->route('ai-videos.index')->with('status', 'Video file deleted. Record kept.');
     }
 
     public function stream(AiVideo $aiVideo)

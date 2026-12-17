@@ -71,6 +71,21 @@ class ProcessAiVideo extends Command
             $meta = file_exists($metaPath) ? json_decode(file_get_contents($metaPath), true) : [];
             @unlink($metaPath);
 
+            $thumbMeta = is_array($meta) ? ($meta['thumbnail'] ?? null) : null;
+            $thumbName = null;
+            if (is_string($thumbMeta) && is_file($thumbMeta)) {
+                $thumbName = 'ai_video_' . $video->id . '_' . time() . '_thumb.jpg';
+                @rename($thumbMeta, $dir . '/' . $thumbName);
+                if (!is_file($dir . '/' . $thumbName) && is_file($thumbMeta)) {
+                    @copy($thumbMeta, $dir . '/' . $thumbName);
+                }
+            } else {
+                $guess = preg_replace('/\.mp4$/i', '_thumb.jpg', $outputPath);
+                if (is_string($guess) && is_file($guess)) {
+                    $thumbName = basename($guess);
+                }
+            }
+
             $video->update([
                 'title' => $meta['title'] ?? ucfirst($video->genre) . ' AI Video',
                 'description' => $meta['description'] ?? 'Generated with AI Video Studio',
@@ -94,6 +109,12 @@ class ProcessAiVideo extends Command
                         $video->tags ?? [],
                         $video->privacy ?: 'public'
                     );
+
+                    $thumbPath = $thumbName ? ($dir . '/' . $thumbName) : null;
+                    if ($thumbPath && is_file($thumbPath)) {
+                        $video->update(['progress_message' => 'Uploading custom YouTube thumbnail...']);
+                        $youtube->uploadThumbnail($channel, $uploaded['id'], $thumbPath);
+                    }
 
                     // Keep local MP4 so the same video can still be posted to Facebook / TikTok
                     $video->update([

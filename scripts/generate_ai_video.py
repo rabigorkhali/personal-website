@@ -12,6 +12,7 @@ Uses:
 
 import argparse
 import asyncio
+import html
 import json
 import os
 import random
@@ -417,53 +418,464 @@ GENRE_CONFIG = {
 }
 
 
-def fetch_live_film_news(genre: str, topic_text: str) -> str:
-    """Fetch fresh headlines from Google News RSS (free, no key), prioritizing the user's exact topic."""
+_HTTP_HEADERS = {
+    "User-Agent": "RankingJournalBot/1.0 (ai-video; +https://rabigorkhali.com.np)",
+    "Accept": "application/json,text/xml,application/xml,text/html;q=0.9,*/*;q=0.8",
+}
+
+
+def _http_get(url: str, params: dict | None = None, timeout: int = 12) -> requests.Response | None:
+    try:
+        resp = requests.get(url, params=params, timeout=timeout, headers=_HTTP_HEADERS)
+        if resp.status_code == 200 and resp.content:
+            return resp
+    except Exception:
+        return None
+    return None
+
+
+def _topic_search_variants(topic_text: str) -> list[str]:
+    """Build Wikipedia/search query variants from a verbose video topic."""
+    q = re.sub(r"\s+", " ", (topic_text or "").strip())
+    variants = []
+    if q:
+        variants.append(q)
+    # Strip common video-topic fluff so "Pathaan box office collection" → "Pathaan"
+    core = re.sub(
+        r"\b(box\s*office|collection|collections|budget|review|reviews|trailer|biography|bio|"
+        r"life\s*story|net\s*worth|latest\s*news|news|update|updates|explained|top\s*\d+|"
+        r"best|worst|upcoming|release\s*date|filmography|movies?|films?)\b",
+        " ",
+        q,
+        flags=re.I,
+    )
+    core = re.sub(r"\s+", " ", core).strip(" :-|,.")
+    if core and core.lower() not in {v.lower() for v in variants}:
+        variants.append(core)
+    # Prefer film-page slugs when the topic looks cinematic
+    if core and len(core.split()) <= 6:
+        variants.append(f"{core} (film)")
+        variants.append(f"{core} film")
+    return variants[:5]
+
+
+def _wiki_summary_extract(title_or_slug: str) -> str:
+    slug = title_or_slug.strip().replace(" ", "_")
+    if not slug:
+        return ""
+    resp = _http_get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(slug)}")
+    if resp is None:
+        return ""
+    try:
+        data = resp.json()
+        if data.get("type") == "disambiguation":
+            return ""
+        return (data.get("extract") or "").strip()
+    except Exception:
+        return ""
+
+
+def _fetch_wikipedia_research(topic_text: str) -> list[str]:
+    """Pull Wikipedia summary + search extracts for the topic (free, no API key)."""
+    facts: list[str] = []
+    variants = _topic_search_variants(topic_text)
+    if not variants:
+        return facts
+    core = variants[1] if len(variants) > 1 else variants[0]
+    core_tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9']+", core) if len(t) > 2]
+
+    # 1) Direct summary for exact / cleaned topic titles (incl. "X (film)")
+    for variant in variants:
+        extract = _wiki_summary_extract(variant)
+        if extract:
+            facts.append(extract)
+            filmography = _wiki_summary_extract(f"{variant.replace(' (film)', '')} filmography")
+            if filmography:
+                facts.append(f"Filmography: {filmography}")
+            break
+
+    # 2) Search for best matching pages and pull extracts
+    titles = []
+    search_queries = [variants[0]]
+    if core and core.lower() != variants[0].lower():
+        search_queries.append(core)
+    if core:
+        search_queries.append(f"{core} film")
+    for variant in search_queries[:3]:
+        search_resp = _http_get(
+            "https://en.wikipedia.org/w/api.php",
+            {
+                "action": "query",
+                "list": "search",
+                "srsearch": variant,
+                "srlimit": 6,
+                "format": "json",
+            },
+        )
+        if search_resp is None:
+            continue
+        try:
+            for hit in (search_resp.json().get("query", {}) or {}).get("search", [])[:6]:
+                t = (hit.get("title") or "").strip()
+                if t and t.lower() not in {x.lower() for x in titles}:
+                    titles.append(t)
+        except Exception:
+            pass
+
+    # Prefer titles that mention the core topic / look like the film or person page
+    def _title_score(t: str) -> tuple:
+        low = t.lower()
+        token_hits = sum(1 for tok in core_tokens if tok in low)
+        filmish = 1 if "(film)" in low or low.endswith(" film") else 0
+        generic_list = 1 if low.startswith("list of") else 0
+        return (-token_hits, -filmish, generic_list, len(t))
+
+    titles = sorted(titles, key=_title_score)
+
+    if titles:
+        extract_resp = _http_get(
+            "https://en.wikipedia.org/w/api.php",
+            {
+                "action": "query",
+                "prop": "extracts",
+                "exintro": 1,
+                "explaintext": 1,
+                "titles": "|".join(titles[:5]),
+                "format": "json",
+            },
+        )
+        if extract_resp is not None:
+            try:
+                pages = (extract_resp.json().get("query", {}) or {}).get("pages", {})
+                # Keep page order by our scored title list
+                by_title = {(p.get("title") or ""): p for p in pages.values()}
+                ordered = [by_title[t] for t in titles if t in by_title] or list(pages.values())
+                for page in ordered:
+                    extract = re.sub(r"\s+", " ", (page.get("extract") or "").strip())
+                    if len(extract) >= 80:
+                        title = (page.get("title") or "").strip()
+                        chunk = f"{title}: {extract}" if title else extract
+                        if chunk not in facts and not any(chunk[:120] in f for f in facts):
+                            facts.append(chunk[:1200])
+            except Exception:
+                pass
+
+    return facts[:6]
+
+
+def _fetch_duckduckgo_research(topic_text: str) -> list[str]:
+    """DuckDuckGo Instant Answer API (free, no key)."""
+    facts: list[str] = []
+    q = (topic_text or "").strip()
+    if len(q) < 2:
+        return facts
+    resp = _http_get(
+        "https://api.duckduckgo.com/",
+        {"q": q, "format": "json", "no_html": 1, "skip_disambig": 1},
+        timeout=12,
+    )
+    if resp is None:
+        return facts
+    try:
+        data = resp.json()
+    except Exception:
+        return facts
+
+    abstract = (data.get("AbstractText") or "").strip()
+    if abstract:
+        source = (data.get("AbstractSource") or "Web").strip()
+        facts.append(f"{source}: {abstract}")
+
+    for item in (data.get("RelatedTopics") or [])[:6]:
+        if isinstance(item, dict):
+            text = (item.get("Text") or "").strip()
+            if len(text) >= 40:
+                facts.append(text)
+            topics = item.get("Topics")
+            if isinstance(topics, list):
+                for sub in topics[:3]:
+                    if isinstance(sub, dict):
+                        st = (sub.get("Text") or "").strip()
+                        if len(st) >= 40:
+                            facts.append(st)
+    return facts[:8]
+
+
+def _fetch_news_headlines(genre: str, topic_text: str) -> list[str]:
+    """Google News RSS headlines for the topic (+ genre defaults)."""
     cfg = GENRE_CONFIG.get(genre, {})
     queries = []
     if topic_text:
         queries.append(topic_text)
+        queries.append(f"{topic_text} latest news")
     queries.extend(cfg.get("rss_queries", []))
-    if not queries:
-        return ""
-    headlines = []
-    for q in queries[:2]:
+    headlines: list[str] = []
+    seen = set()
+    for q in queries[:3]:
+        resp = _http_get(
+            f"https://news.google.com/rss/search?q={urllib.parse.quote(q)}&hl=en-IN&gl=IN&ceid=IN:en",
+            timeout=10,
+        )
+        if resp is None or not resp.text:
+            continue
         try:
-            url = f"https://news.google.com/rss/search?q={urllib.parse.quote(q)}&hl=en-IN&gl=IN&ceid=IN:en"
-            resp = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
-            if resp.status_code == 200 and resp.text:
-                root = ET.fromstring(resp.text)
-                for item in root.findall(".//item")[:5]:
-                    t = (item.findtext("title") or "").strip()
-                    if t:
-                        headlines.append(t)
+            root = ET.fromstring(resp.text)
+            for item in root.findall(".//item")[:6]:
+                t = re.sub(r"\s+", " ", (item.findtext("title") or "").strip())
+                key = t.lower()
+                if t and key not in seen:
+                    seen.add(key)
+                    headlines.append(t)
         except Exception:
             pass
-    if not headlines:
+    return headlines[:10]
+
+
+def research_topic(genre: str, topic_text: str) -> str:
+    """
+    Search the public web for the topic and return a compact research brief
+    the script LLM (and fallbacks) must use as factual ground truth.
+    """
+    q = re.sub(r"\s+", " ", (topic_text or "").strip())
+    if len(q) < 2:
+        q = genre.replace("_", " ")
+
+    parts: list[str] = []
+    wiki = _fetch_wikipedia_research(q)
+    if wiki:
+        parts.append("WIKIPEDIA FACTS:\n- " + "\n- ".join(wiki[:4]))
+
+    ddg = _fetch_duckduckgo_research(q)
+    if ddg:
+        parts.append("WEB FACTS:\n- " + "\n- ".join(ddg[:5]))
+
+    news = _fetch_news_headlines(genre, q)
+    if news:
+        parts.append("RECENT HEADLINES:\n- " + "\n- ".join(news[:8]))
+
+    if not parts:
         return ""
-    return "Today's real cinema headlines for reference: " + " | ".join(headlines[:8]) + "."
+
+    brief = (
+        f"RESEARCH BRIEF for '{q}' (use ONLY these real facts; do not invent empty filler):\n"
+        + "\n\n".join(parts)
+    )
+    # Keep prompt size manageable for free LLM endpoints
+    return brief[:5500]
+
+
+def fetch_live_film_news(genre: str, topic_text: str) -> str:
+    """Backward-compatible alias — now does full Wikipedia/web/news research."""
+    return research_topic(genre, topic_text)
+
+
+def _scenes_from_research(topic_text: str, research: str, scenes_needed: int, genre: str) -> list[tuple[str, str]]:
+    """Build narration scenes directly from researched facts when the LLM fails."""
+    if not research:
+        return []
+    bullets: list[str] = []
+    for line in research.splitlines():
+        line = line.strip(" -•\t")
+        if len(line) < 40:
+            continue
+        if line.endswith(":") and line.isupper():
+            continue
+        if line.startswith("RESEARCH BRIEF") or line.startswith("WIKIPEDIA") or line.startswith("WEB FACTS") or line.startswith("RECENT"):
+            continue
+        bullets.append(re.sub(r"\s+", " ", line)[:420])
+
+    # Also split long paragraphs into sentence chunks
+    chunks: list[str] = []
+    for b in bullets:
+        sentences = re.split(r"(?<=[.!?])\s+", b)
+        buf = ""
+        for s in sentences:
+            if not s:
+                continue
+            if len((buf + " " + s).split()) <= 55:
+                buf = (buf + " " + s).strip()
+            else:
+                if buf:
+                    chunks.append(buf)
+                buf = s
+        if buf:
+            chunks.append(buf)
+
+    if not chunks:
+        return []
+
+    topic = (topic_text or genre.replace("_", " ")).strip()
+    angle_name, angle_brief = _editorial_angle(topic)
+    scenes: list[tuple[str, str]] = []
+    intro = (
+        f"On The Ranking Journal we're examining {topic} through {angle_name}. {angle_brief} "
+        f"Here is what the researched record actually shows."
+    )
+    scenes.append((intro, topic))
+    for chunk in chunks[: max(1, scenes_needed - 2)]:
+        scenes.append((chunk, topic))
+    scenes.append(
+        (
+            f"That is the Ranking Journal read on {topic}: evidence first, then judgment. "
+            f"Which detail surprised you most — and do you buy the mainstream narrative?",
+            topic,
+        )
+    )
+    return scenes[:scenes_needed]
+
+
+YPP_EDITORIAL_RULES = (
+    "YouTube Partner Program authenticity rules (must follow): "
+    "Write as The Ranking Journal's editorial host with a clear point of view — not a neutral robot reading facts. "
+    "Every scene must add analysis, comparison, context, or a reasoned take (why a number matters, what changed, what surprised the industry). "
+    "Ban template filler: never open with 'Welcome to today's…', never say only 'Budget X. Box office Y.' without interpretation, "
+    "never reuse the same sentence skeleton across scenes. "
+    "Vary sentence rhythm and scene openings. Prefer educational value over hype. "
+    "Do not sound mass-produced or interchangeable with other ranking channels."
+)
+
+EDITORIAL_ANGLES = [
+    ("Risk vs Reward", "Treat each film as a financial bet: did the spend justify the return, and what does that say about the career?"),
+    ("Career Turning Points", "Frame the story as a career arc — which projects locked in stardom, which stalled momentum, and why."),
+    ("Hits That Rewrote the Rules", "Focus on films that changed audience expectations, franchise math, or the star's brand."),
+    ("When Big Numbers Mislead", "Challenge surface box-office figures — adjust for hype, legs, overseas mix, and true profitability signals."),
+    ("Craft Over Noise", "Balance commerce with craft: performances, direction, and cultural impact — not only grosses."),
+    ("Before / After Momentum", "Compare early-career risks with later tentpoles and show how the strategy evolved."),
+]
+
+
+def _editorial_angle(seed_text: str) -> tuple[str, str]:
+    key = abs(hash((seed_text or "cinema").lower())) % len(EDITORIAL_ANGLES)
+    return EDITORIAL_ANGLES[key]
+
+
+def _seo_youtube_title(topic: str, editorial_title: str, genre: str = "") -> str:
+    """Prefer searchable topic keywords first so videos can be found in YouTube search."""
+    topic = re.sub(r"\s+", " ", (topic or "").strip())
+    editorial = re.sub(r"\s+", " ", (editorial_title or "").strip())
+    # Drop weak template suffixes that hurt CTR/search
+    editorial = re.sub(
+        r"\s*[—\-:]\s*(What the Numbers Really Say|Hits That Rewrote the Rules|"
+        r"When Big Numbers Mislead|Career Turning Points|Risk vs Reward)\s*$",
+        "",
+        editorial,
+        flags=re.I,
+    ).strip(" :-|")
+
+    if topic and len(topic) >= 8:
+        # If editorial already leads with the topic, keep a tightened version
+        if editorial and topic.lower()[:18] in editorial.lower():
+            base = editorial
+        else:
+            hook = editorial
+            # Avoid duplicating the whole topic inside the hook
+            if hook and topic.lower() not in hook.lower():
+                base = f"{topic} | {hook}" if hook and hook.lower() != topic.lower() else topic
+            else:
+                base = hook or topic
+    else:
+        base = editorial or topic or genre.replace("_", " ").title()
+
+    base = re.sub(r"\s+", " ", base).strip(" |:-")
+    # YouTube truncates ~100 chars in search; keep punchy
+    if len(base) > 90:
+        base = base[:87].rstrip(" |:-") + "..."
+    return base[:95]
+
+
+def _seo_tags(topic: str, genre: str, extra: list | None = None) -> list[str]:
+    tags: list[str] = []
+    raw = re.findall(r"[A-Za-z0-9']+", topic or "")
+    # Multi-word chunks from topic
+    if topic:
+        tags.append(topic.strip()[:60])
+    for i in range(len(raw) - 1):
+        pair = f"{raw[i]} {raw[i+1]}"
+        if len(pair) >= 5:
+            tags.append(pair)
+    tags.extend(raw)
+    tags.extend(
+        [
+            genre.replace("_", " "),
+            "bollywood",
+            "hollywood",
+            "box office",
+            "movie analysis",
+            "film facts",
+            "Ranking Journal",
+            "cinema explained",
+        ]
+    )
+    if extra:
+        tags.extend([str(x) for x in extra if x])
+    # Dedupe case-insensitively, keep order, YouTube max useful ~15
+    out = []
+    seen = set()
+    for t in tags:
+        key = re.sub(r"\s+", " ", str(t).strip().lower())
+        if len(key) < 2 or key in seen:
+            continue
+        seen.add(key)
+        out.append(str(t).strip()[:60])
+        if len(out) >= 15:
+            break
+    return out
+
+
+def _ypp_description(
+    title: str,
+    body: str,
+    tags_line: str = "#bollywood #hollywood #filmanalysis #boxoffice",
+    topic: str = "",
+    is_short: bool = False,
+) -> str:
+    """YouTube description optimized for search + required-style AI disclosure."""
+    body = (body or "").strip()
+    topic_line = (topic or title or "").strip()
+    shorts_line = "\n#Shorts #YTShorts #ShortsVideo" if is_short else ""
+    search_blob = ", ".join(
+        x for x in [
+            topic_line,
+            "box office collection",
+            "movie budget",
+            "bollywood hollywood analysis",
+        ] if x
+    )
+    return (
+        f"{title}\n\n"
+        f"{body}\n\n"
+        f"Search topics: {search_blob}\n\n"
+        "Like & subscribe to The Ranking Journal for researched film rankings, "
+        "box office breakdowns, and cinema analysis.\n\n"
+        "This Ranking Journal editorial uses researched public figures and original analysis — "
+        "not a recycled clip dump. Numbers are approximate industry reports and may vary by source.\n\n"
+        "Altered or synthetic media disclosure: narration and some visuals are AI-assisted; "
+        "editorial framing and research synthesis are produced for this channel.\n\n"
+        f"{tags_line}{shorts_line}"
+    )
 
 
 def _ask_llm_chapter(genre: str, topic_text: str, chapter_num: int, total_chapters: int, prev_summary: str, scenes_per_chapter: int, words_min: int, words_max: int, news_context: str = ""):
     cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
+    angle_name, angle_brief = _editorial_angle(topic_text or genre)
     default_arc = [
-        "Introduction: set the world, atmosphere, and main subject.",
-        "Background: cover early context, history, or setup details viewers need.",
-        "Rising action: dive deeper into key details, highlights, or conflicts.",
-        "Expansion: add more concrete examples, figures, and comparisons.",
-        "Escalation: raise the excitement with standout moments, records, or twists.",
-        "Deep dive: analyze the most important midpoint details thoroughly.",
-        "Peak moments: spotlight the biggest achievements, shocks, or turning points.",
-        "Aftermath: cover consequences, reactions, later updates, or follow-ups.",
-        "Climax: the biggest reveal, highlight, or ranking payoff.",
-        "Resolution: a memorable, satisfying closing with a call-to-action for viewers.",
+        "Cold open with a sharp thesis — state the editorial angle in the first scene, not a generic welcome.",
+        "Context: give viewers the history or industry backdrop they need to judge the claim.",
+        "Evidence: walk through concrete films, figures, or events that support the thesis.",
+        "Comparison: contrast two eras, markets, or titles so the analysis feels original.",
+        "Counterpoint: acknowledge a myth, overrated hit, or misleading headline and correct it.",
+        "Deep dive: unpack the single most important midpoint detail with clear reasoning.",
+        "Peak insight: deliver the biggest ranking Journal takeaway or surprising ranking payoff.",
+        "Aftermath: cover industry consequences, audience shifts, or later updates.",
+        "Synthesis: connect earlier evidence back to the thesis in a fresh way.",
+        "Close with a memorable judgment and a specific question that invites debate — not a generic subscribe line alone.",
     ]
     arc = cfg.get("chapter_beats") or default_arc
     if total_chapters == 1:
         stage = (
-            "Complete standalone video from start to finish: Scene 1 is a punchy intro, "
-            "each middle scene covers ONE distinct item in full (for a Top N list, include ALL N items from #N down to #1, one per scene), "
-            "and the final scene is a clear, satisfying conclusion."
+            "Complete editorial video: Scene 1 states a unique thesis tied to the topic, "
+            "middle scenes prove it with distinct researched examples (for a Top N list, cover all N with analysis, not one-line labels), "
+            "final scene delivers a clear judgment and debate prompt."
         )
     else:
         # Map N chapters evenly across the arc so longer 5-30 min videos stay structured
@@ -478,25 +890,43 @@ def _ask_llm_chapter(genre: str, topic_text: str, chapter_num: int, total_chapte
         else ""
     )
     completion_rule = (
-        " This is a complete single-part video: cover EVERY item requested in the topic (e.g., all 5 movies for 'Top 5') "
-        "and end the final scene with a clear, satisfying conclusion."
+        " This is a complete single-part editorial: cover EVERY item requested in the topic (e.g., all 5 movies for 'Top 5') "
+        "with analysis for each, and end with a clear judgment."
         if total_chapters == 1
         else (
-            " End the final scene with a clear, satisfying conclusion."
+            " End the final scene with a clear judgment and debate prompt."
             if chapter_num == total_chapters
             else ""
         )
     )
+    research_rule = ""
+    if news_context:
+        research_rule = (
+            " GROUND EVERY SCENE in the RESEARCH BRIEF below. Use real names, titles, dates, numbers, and events from it. "
+            "Then ADD original Ranking Journal interpretation — never dump facts without saying why they matter. "
+            "Do NOT invent empty filler, do NOT say you lack information, and do NOT write vague generic cinema talk. "
+            "If the brief is long, pick the most relevant facts for this chapter's focus.\n\n"
+            f"{news_context}\n\n"
+        )
     prompt = (
-        f"Write Chapter {chapter_num} of {total_chapters} for an engaging YouTube {genre_label} video"
-        + (f" specifically about '{topic_text}'" if topic_text else "")
-        + f".{topic_rule}{completion_rule} Chapter focus: {stage}"
-        + (f" {news_context}" if news_context and chapter_num <= 3 else "")
+        f"Write Chapter {chapter_num} of {total_chapters} for a YouTube {genre_label} EDITORIAL"
+        + (f" about '{topic_text}'" if topic_text else "")
+        + f". Editorial angle for THIS video (unique — follow it): {angle_name}. {angle_brief}"
+        + f" {YPP_EDITORIAL_RULES}"
+        + f"{topic_rule}{completion_rule} Chapter focus: {stage}"
+        + research_rule
         + (f" Previous chapter summary: {prev_summary}" if prev_summary else "")
         + f" Return ONLY valid JSON with keys: "
-        + ('"title" (catchy YouTube title under 70 chars centered on the topic), "description" (2 sentence YouTube description with hashtags), ' if chapter_num == 1 else "")
+        + (
+            '"title" (unique non-template YouTube title under 70 chars — avoid repeating '
+            '"Movies: Budgets & Box Office"; prefer analytical titles), '
+            '"description" (3 sentences explaining the editorial thesis + hashtags), '
+            if chapter_num == 1
+            else ""
+        )
         + '"summary" (1 sentence summary of this chapter), '
         + f'"scenes" (array of exactly {scenes_per_chapter} objects, each with "narration" of {words_min}-{words_max} words '
+        + 'packed with analysis — not bullet-label speech — '
         + 'and "visual" exact photo search title anchored to the main topic AND this scene\'s narration — '
         + 'if the scene talks about a specific movie, write "<Movie Name> film", if an actor/person write "<Person Name>", '
         + 'otherwise combine the main topic with 2-3 visual keywords from the narration (never generic words alone like "box office" or "cinema"). No markdown fences, JSON only.'
@@ -508,7 +938,14 @@ def _ask_llm_chapter(genre: str, topic_text: str, chapter_num: int, total_chapte
                 "https://text.pollinations.ai/",
                 json={
                     "messages": [
-                        {"role": "system", "content": "You output strict, valid JSON only."},
+                        {
+                            "role": "system",
+                            "content": (
+                                "You output strict, valid JSON only. "
+                                "Write original editorial narration that would pass YouTube's authenticity/monetization review: "
+                                "insightful, non-repetitive, research-grounded, never template spam."
+                            ),
+                        },
                         {"role": "user", "content": prompt},
                     ],
                     "model": "openai",
@@ -776,23 +1213,163 @@ def _extract_list_count(topic: str, prompt: str = "", long_form: bool = True) ->
     return 10 if long_form else 5
 
 
-def _extract_actor_from_movie_topic(topic: str) -> str:
+FRANCHISE_ALIASES = {
+    r"\bspider[-\s]?man\b": "Spider-Man",
+    r"\bbatman\b": "Batman",
+    r"\bsuper\s*man\b": "Superman",
+    r"\biron\s*man\b": "Iron Man",
+    r"\bcaptain\s*america\b": "Captain America",
+    r"\bavengers\b": "Avengers",
+    r"\bx[-\s]?men\b": "X-Men",
+    r"\bharry\s*potter\b": "Harry Potter",
+    r"\bfast(?:\s*(?:and|&)\s*furious)?\b": "Fast & Furious",
+    r"\bmission\s*impossible\b": "Mission Impossible",
+    r"\bstar\s*wars\b": "Star Wars",
+    r"\bjames\s*bond\b|\b007\b": "James Bond",
+    r"\bjohn\s*wick\b": "John Wick",
+    r"\bjurassic\s*(?:park|world)\b": "Jurassic Park",
+    r"\bpirates\s*of\s*the\s*caribbean\b": "Pirates of the Caribbean",
+    r"\btransformer?s\b": "Transformers",
+    r"\bmatrix\b": "The Matrix",
+}
+
+
+def _normalize_franchise_name(text: str) -> str | None:
+    raw = text or ""
+    for pat, name in FRANCHISE_ALIASES.items():
+        if re.search(pat, raw, flags=re.I):
+            return name
+    return None
+
+
+def _extract_actor_from_movie_topic(topic: str, prompt: str = "") -> str:
+    """Extract person OR franchise subject (e.g. Spider-Man) from topic + prompt."""
+    blob = f"{topic or ''} {prompt or ''}".strip()
+    franchise = _normalize_franchise_name(blob)
+    if franchise:
+        return franchise
+
     t = (topic or "").strip()
+    # Strip leading list/box-office fluff so "Box office of all X movies" → "X"
+    t_stripped = re.sub(
+        r"^(?:list|show|give|rank|countdown|box\s*office(?:\s*collection)?(?:\s*of)?|"
+        r"budget(?:s)?(?:\s*and)?(?:\s*box\s*office)?|complete|all|every|the)\s+",
+        "",
+        t,
+        flags=re.I,
+    ).strip()
     m = re.search(
         r"^(.+?)\s+(?:movies?|films?|filmography|blockbusters?|flops?)\b",
-        t,
+        t_stripped or t,
         flags=re.I,
     )
     if m:
-        name = re.sub(r"\b(top|best|worst|biggest|hit|disaster|\d+)\b", " ", m.group(1), flags=re.I)
+        name = re.sub(
+            r"\b(top|best|worst|biggest|hit|disaster|all|complete|every|list|\d+|box\s*office|collection|budget)\b",
+            " ",
+            m.group(1),
+            flags=re.I,
+        )
         name = re.sub(r"\s+", " ", name).strip(" :-|")
-        if len(name) >= 3:
+        franchise = _normalize_franchise_name(name)
+        if franchise:
+            return franchise
+        if len(name) >= 3 and name.lower() not in {"bollywood", "hollywood", "movies", "films"}:
             return name
+
+    # Try prompt as well
+    if prompt:
+        m2 = re.search(
+            r"\b(?:all|list|complete)?\s*([A-Za-z][A-Za-z0-9' \-:]{2,40}?)\s+(?:movies?|films?)\b",
+            prompt,
+            flags=re.I,
+        )
+        if m2:
+            name = re.sub(r"\s+", " ", m2.group(1)).strip(" :-|")
+            franchise = _normalize_franchise_name(name) or _normalize_franchise_name(prompt)
+            if franchise:
+                return franchise
+            if len(name) >= 3:
+                return name
+
     cleaned = _extract_clean_topic(topic)
+    franchise = _normalize_franchise_name(cleaned)
+    if franchise:
+        return franchise
     return cleaned or t.split("|")[0].strip()[:60]
 
 
-def _ask_llm_movie_batch(actor: str, topic_text: str, prompt_text: str, year_from: int | None, year_to: int | None, count: int | None) -> list[dict]:
+def _fetch_wikipedia_filmography(actor: str, year_from: int | None = None, year_to: int | None = None, limit: int = 40) -> list[dict]:
+    """Parse an actor's Wikipedia filmography page into movie title/year rows when the LLM returns nothing."""
+    if not actor or len(actor.strip()) < 2:
+        return []
+    slug = actor.strip().replace(" ", "_")
+    candidates = [f"{slug}_filmography", slug]
+    page_html = ""
+    for cand in candidates:
+        resp = _http_get(
+            "https://en.wikipedia.org/w/api.php",
+            {"action": "parse", "page": cand, "prop": "text", "format": "json", "redirects": 1},
+            timeout=15,
+        )
+        if resp is None:
+            continue
+        try:
+            page_html = ((resp.json().get("parse") or {}).get("text") or {}).get("*") or ""
+        except Exception:
+            page_html = ""
+        if page_html and ("film" in page_html.lower() or "title" in page_html.lower()):
+            break
+    if not page_html:
+        return []
+
+    movies: list[dict] = []
+    seen = set()
+    # Rows like: <i><a ...>Movie</a></i> ... 1994
+    for m in re.finditer(
+        r"<i[^>]*>\s*<a[^>]+title=\"([^\"]+)\"[^>]*>.*?</a>\s*</i>.*?(?:<td[^>]*>\s*)?(19\d{2}|20\d{2})",
+        page_html,
+        flags=re.I | re.S,
+    ):
+        title = html.unescape(m.group(1)).strip()
+        title = re.sub(r"\s*\(.*?film.*?\)\s*$", "", title, flags=re.I).strip()
+        if len(title) < 2:
+            continue
+        try:
+            year = int(m.group(2))
+        except Exception:
+            year = None
+        if year_from and year and year < year_from:
+            continue
+        if year_to and year and year > year_to:
+            continue
+        key = re.sub(r"[^a-z0-9]", "", title.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        movies.append(
+            {
+                "title": title,
+                "year": year,
+                "budget": "N/A",
+                "box_office": "N/A",
+                "note": "from Wikipedia",
+            }
+        )
+        if len(movies) >= limit:
+            break
+    return movies
+
+
+def _ask_llm_movie_batch(
+    actor: str,
+    topic_text: str,
+    prompt_text: str,
+    year_from: int | None,
+    year_to: int | None,
+    count: int | None,
+    research: str = "",
+) -> list[dict]:
     year_clause = ""
     if year_from and year_to:
         year_clause = f"Only include films released between {year_from} and {year_to} (inclusive). "
@@ -803,10 +1380,16 @@ def _ask_llm_movie_batch(actor: str, topic_text: str, prompt_text: str, year_fro
         if count
         else "Return as many real lead/starring films as you can in this range (max 15 for this batch). "
     )
+    research_clause = (
+        f"Use this researched web data as ground truth for real titles/years when possible:\n{research[:3500]}\n\n"
+        if research
+        else ""
+    )
     prompt = (
         f"Create a factual Bollywood/Hollywood movie list for video cards about: {topic_text}. "
         f"Focus on actor/star: {actor}. Include only theatrical feature films where {actor} is a lead or major billed star. "
         f"{year_clause}{count_clause}Order by release year ascending. "
+        + research_clause
         + (f"Extra instructions: {prompt_text[:800]}. " if prompt_text else "")
         + "For EACH movie include approximate budget and box office collection in crore ₹ (India) or USD when that market fits. "
         "If exact figures are uncertain, use the best widely reported estimate like '₹X crore (est.)'. Never invent movie titles. "
@@ -866,7 +1449,8 @@ def generate_movie_list_script(genre: str, topic: str | None, long_form: bool, c
     cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
     topic_text = (topic or "").strip()
     prompt_text = (custom_script or "").strip()
-    actor = _extract_actor_from_movie_topic(topic_text) or "Bollywood"
+    actor = _extract_actor_from_movie_topic(topic_text, prompt_text) or "Bollywood"
+    print(f"  [subject] movie-list subject: {actor}", flush=True)
     wanted = _extract_list_count(topic_text, prompt_text, long_form)
     max_movies = 100 if long_form else 12
 
@@ -878,6 +1462,11 @@ def generate_movie_list_script(genre: str, topic: str | None, long_form: bool, c
             year_from, year_to = year_to, year_from
 
     movies: list[dict] = []
+    research = research_topic(genre, topic_text or actor)
+    if research:
+        print(f"  [research] movie-list brief: {len(research)} chars", flush=True)
+    else:
+        print("  [research] warning: no web data found for movie list topic", flush=True)
 
     def _dedupe(items: list[dict]) -> list[dict]:
         seen = set()
@@ -890,17 +1479,17 @@ def generate_movie_list_script(genre: str, topic: str | None, long_form: bool, c
         return unique
 
     if wanted is not None:
-        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, year_from, year_to, wanted)
+        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, year_from, year_to, wanted, research)
     else:
         # Full filmography / year-range: one broad call first, then fill gaps by decade if needed
         target = max_movies if (year_from and year_to) else (30 if long_form else 10)
-        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, year_from, year_to, min(40, target))
+        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, year_from, year_to, min(40, target), research)
         movies = _dedupe(movies)
         if year_from and year_to and len(movies) < 12:
             cursor = year_from
             while cursor <= year_to and len(movies) < max_movies:
                 batch_to = min(cursor + 7, year_to)
-                batch = _ask_llm_movie_batch(actor, topic_text, prompt_text, cursor, batch_to, 12)
+                batch = _ask_llm_movie_batch(actor, topic_text, prompt_text, cursor, batch_to, 12, research)
                 movies.extend(batch)
                 movies = _dedupe(movies)
                 cursor = batch_to + 1
@@ -909,62 +1498,157 @@ def generate_movie_list_script(genre: str, topic: str | None, long_form: bool, c
     movies = _dedupe(movies)[:max_movies]
 
     if not movies:
-        # Last resort: shorter list without year filter so the video is still movie-list style
-        movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, None, None, 12 if long_form else 5)
-        movies = _dedupe(movies)[:max_movies]
+        # Wikipedia filmography scrape before another LLM attempt
+        wiki_movies = _fetch_wikipedia_filmography(actor, year_from, year_to, limit=max_movies)
+        if wiki_movies:
+            print(f"  [research] Wikipedia filmography: {len(wiki_movies)} titles", flush=True)
+            movies = wiki_movies[: (wanted or max_movies)]
+        else:
+            movies = _ask_llm_movie_batch(actor, topic_text, prompt_text, None, None, 12 if long_form else 5, research)
+            movies = _dedupe(movies)[:max_movies]
+
+    # Cap list length for stronger per-film analysis (YPP: depth over template spam)
+    analysis_cap = 14 if long_form else 7
+    if wanted:
+        analysis_cap = min(analysis_cap, max(3, wanted))
+    movies = movies[:analysis_cap]
+
+    angle_name, angle_brief = _editorial_angle(f"{actor}|{topic_text}|{year_from}-{year_to}")
+    range_txt = f" from {year_from} to {year_to}" if year_from and year_to else ""
+    editorial_narr = _ask_llm_movie_editorial_narrations(
+        actor, topic_text, movies, angle_name, angle_brief, research, long_form
+    )
 
     scenes = []
     movie_cards = []
-    # Intro
-    range_txt = f" from {year_from} to {year_to}" if year_from and year_to else ""
-    intro = (
-        f"Here is the complete list of {actor} movies{range_txt}, with each film's budget and box office collection."
-        if wanted is None
-        else f"Counting down {len(movies)} {actor} movies with budget and box office collection for each film."
+    intro = editorial_narr.get("intro") or (
+        f"Today on The Ranking Journal we put {actor}'s filmography{range_txt} under the microscope "
+        f"through one lens: {angle_name}. {angle_brief} Figures are researched estimates — the judgment is ours."
     )
     scenes.append((intro, f"{actor}"))
     movie_cards.append(None)
 
+    per_film = editorial_narr.get("films") if isinstance(editorial_narr.get("films"), list) else []
     for i, m in enumerate(movies, start=1):
         year_bit = f" ({m['year']})" if m.get("year") else ""
-        note_bit = f" {m['note']}." if m.get("note") else ""
-        narr = (
-            f"Number {i}: {m['title']}{year_bit}. "
-            f"Budget {m['budget']}. Box office collection {m['box_office']}.{note_bit}"
+        fallback = (
+            f"{m['title']}{year_bit} reportedly spent about {m['budget']} and collected roughly {m['box_office']}. "
+            f"On our {angle_name} scorecard, that matters because it shows how {actor}'s choices shifted risk and reward "
+            f"at that point in the career — not just another row on a list."
         )
-        scenes.append((narr, f"{m['title']} film"))
+        narr = fallback
+        if i - 1 < len(per_film) and isinstance(per_film[i - 1], dict):
+            candidate = str(per_film[i - 1].get("narration") or "").strip()
+            if len(candidate.split()) >= 18:
+                narr = candidate
+        year = m.get("year")
+        visual = f"{m['title']} ({year}) film" if year else f"{m['title']} film"
+        scenes.append((narr, visual))
         movie_cards.append(
             {
                 "title": m["title"],
-                "year": m.get("year"),
+                "year": year,
                 "budget": m["budget"],
                 "box_office": m["box_office"],
                 "index": i,
             }
         )
 
-    # Conclusion
-    scenes.append(
-        (
-            f"That covers {len(movies)} {actor} movies{range_txt} with budgets and box office collections. "
-            f"Which film surprised you the most? Comment below.",
-            f"{actor}",
-        )
+    outro = editorial_narr.get("outro") or (
+        f"So across {len(movies)} titles{range_txt}, the Ranking Journal take is clear under {angle_name}: "
+        f"watch the pattern, not just the loudest gross. Which {actor} film do you think was the smartest financial risk — and which was pure vanity? Debate below."
     )
+    scenes.append((outro, f"{actor}"))
     movie_cards.append(None)
 
-    title = topic_text[:90] if topic_text else f"{actor} Movies: Budget & Box Office"
-    description = (
-        f"{title}\n\nMovie-by-movie budgets and box office collections for {actor}. "
-        f"#bollywood #boxoffice #filmography #{actor.replace(' ', '')}"
+    title = str(editorial_narr.get("title") or "").strip()
+    if not title or "budgets & box office" in title.lower() or title.lower() == topic_text.lower():
+        title = f"{actor}: {angle_name} — What the Numbers Really Say"
+    title = title[:90]
+
+    desc_body = str(editorial_narr.get("description") or "").strip() or (
+        f"An original Ranking Journal editorial on {actor}'s films{range_txt}, "
+        f"using the {angle_name} lens: {angle_brief}"
+    )
+    description = _ypp_description(
+        title,
+        desc_body,
+        f"#bollywood #hollywood #filmanalysis #boxoffice #{actor.replace(' ', '')}",
     )
     return {
         "title": title,
         "description": description,
-        "tags": list(dict.fromkeys(cfg["tags"] + ["filmography", "boxoffice", actor] + ([topic_text] if topic_text else []))),
+        "tags": list(
+            dict.fromkeys(
+                cfg["tags"]
+                + ["filmanalysis", "editorial", "boxoffice", actor]
+                + ([topic_text] if topic_text else [])
+            )
+        ),
         "scenes": scenes,
         "movie_cards": movie_cards,
     }
+
+
+def _ask_llm_movie_editorial_narrations(
+    actor: str,
+    topic_text: str,
+    movies: list[dict],
+    angle_name: str,
+    angle_brief: str,
+    research: str,
+    long_form: bool,
+) -> dict:
+    """Turn a raw film list into unique analytical narration (YPP authenticity)."""
+    film_lines = []
+    for i, m in enumerate(movies, start=1):
+        film_lines.append(
+            f"{i}. {m.get('title')} | year={m.get('year')} | budget={m.get('budget')} | box_office={m.get('box_office')} | note={m.get('note')}"
+        )
+    words = "55-85" if long_form else "28-42"
+    prompt = (
+        f"Create an original YouTube editorial script about {actor} for The Ranking Journal. "
+        f"Topic request: {topic_text}. Angle: {angle_name}. {angle_brief} "
+        f"{YPP_EDITORIAL_RULES} "
+        "Use the film data below as factual anchors; interpret each film differently — "
+        "never copy a 'Number N: Title. Budget. Box office.' template.\n"
+        f"FILMS:\n" + "\n".join(film_lines) + "\n"
+        + (f"RESEARCH:\n{research[:2800]}\n" if research else "")
+        + "Return ONLY JSON: "
+        '{"title":"unique analytical title under 70 chars",'
+        '"description":"3 sentence thesis for YouTube description",'
+        '"intro":"opening narration 35-55 words stating the thesis",'
+        f'"films":[{{"narration":"{words} words of analysis for that film including the budget/box-office figures naturally"}}] '
+        f"(exactly {len(movies)} items in the same order),"
+        '"outro":"closing judgment 35-55 words with a specific debate question"}'
+    )
+    for attempt in range(2):
+        try:
+            resp = requests.post(
+                "https://text.pollinations.ai/",
+                json={
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": "You output strict valid JSON only. Write non-repetitive film analysis narration.",
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                    "model": "openai",
+                    "jsonMode": True,
+                },
+                timeout=90,
+            )
+            if resp.status_code == 200 and resp.text.strip():
+                raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", resp.text.strip(), flags=re.S)
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+        if attempt == 0:
+            time.sleep(2)
+    return {}
 
 
 def make_movie_stat_card(base_img_path: str, out_path: str, card: dict, width: int, height: int, genre: str):
@@ -1032,7 +1716,7 @@ def make_movie_stat_card(base_img_path: str, out_path: str, card: dict, width: i
             draw.text((box_x1 + pad, y), txt, font=stat_font, fill=(255, 230, 140, 255))
             y += int(stat_size * 1.25)
 
-        img.convert("RGB").save(out_path, "JPEG", quality=94)
+        img.convert("RGB").save(out_path, "JPEG", quality=97, optimize=True, subsampling=0)
 
 
 def generate_script(genre: str, topic: str | None, long_form: bool, custom_script: str | None = None) -> dict:
@@ -1049,7 +1733,11 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
     else:
         effective_topic = prompt_text or topic_text
 
-    news_context = fetch_live_film_news(genre, topic_text or prompt_text[:120])
+    news_context = research_topic(genre, topic_text or prompt_text[:120])
+    if news_context:
+        print(f"  [research] brief ready: {len(news_context)} chars", flush=True)
+    else:
+        print("  [research] warning: no Wikipedia/web/news data found — script may be weaker", flush=True)
 
     if not long_form:
         # If topic mentions "Top N" (e.g. Top 5), allocate enough scenes for Intro + all N items + Conclusion
@@ -1061,20 +1749,43 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
         else:
             short_scenes = 5
             w_min, w_max = 11, 17
+        # Slightly longer lines = more analysis density for YPP authenticity
+        w_min, w_max = max(w_min, 16), max(w_max, 28)
         res = _ask_llm_chapter(genre, effective_topic, 1, 1, "", short_scenes, w_min, w_max, news_context)
         if res:
             data, scenes = res
+            title = str(data.get("title") or f"{genre.replace('_', ' ').title()} Editorial").strip()[:90]
             return {
-                "title": str(data.get("title") or f"{genre.replace('_', ' ').title()} Update").strip()[:90],
-                "description": str(data.get("description") or f"Bollywood & Hollywood {genre.replace('_', ' ')} video. #shorts #bollywood #hollywood").strip(),
-                "tags": list(dict.fromkeys(cfg["tags"] + ["shorts"] + ([topic_text] if topic_text else []))),
+                "title": title,
+                "description": _ypp_description(
+                    title,
+                    str(data.get("description") or "").strip()
+                    or f"Original Ranking Journal analysis on {topic_text or genre}.",
+                    "#shorts #bollywood #hollywood #filmanalysis",
+                ),
+                "tags": list(dict.fromkeys(cfg["tags"] + ["shorts", "filmanalysis"] + ([topic_text] if topic_text else []))),
                 "scenes": scenes,
+            }
+        # Prefer researched facts over generic cinema filler when LLM fails
+        researched = _scenes_from_research(topic_text or effective_topic, news_context, short_scenes, genre)
+        if researched:
+            angle_name, angle_brief = _editorial_angle(topic_text or genre)
+            title = f"{(topic_text or genre.replace('_', ' ')).title()}: {angle_name}"
+            return {
+                "title": title[:90],
+                "description": _ypp_description(
+                    title,
+                    f"Research-backed Ranking Journal take — {angle_brief}",
+                    "#shorts #bollywood #hollywood #filmanalysis",
+                ),
+                "tags": list(dict.fromkeys(cfg["tags"] + ["shorts", "filmanalysis"] + ([topic_text] if topic_text else []))),
+                "scenes": researched,
             }
         fb = cfg["short_fallback"]
         title = f"{topic_text.title()} — {fb['title']}" if topic_text else fb["title"]
         return {
             "title": title[:90],
-            "description": f"{title}\n\nGenerated with AI Filmy Studio. #shorts #bollywood #hollywood",
+            "description": _ypp_description(title, "Ranking Journal cinema editorial.", "#shorts #bollywood #hollywood"),
             "tags": list(dict.fromkeys(cfg["tags"] + ["shorts"] + ([topic_text] if topic_text else []))),
             "scenes": [(n, f"{v}, {topic_text}" if topic_text else v) for n, v in fb["scenes"]],
         }
@@ -1087,6 +1798,10 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
     description = None
     prev_summary = ""
     fallback_chapters = cfg.get("long_chapters") or GENRE_CONFIG["box_office"]["long_chapters"]
+    research_pool = _scenes_from_research(
+        topic_text or effective_topic, news_context, total_chapters * scenes_per_chapter, genre
+    )
+    research_idx = 0
 
     for ch in range(1, total_chapters + 1):
         res = _ask_llm_chapter(
@@ -1099,6 +1814,15 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
                 description = str(data.get("description") or "").strip()
             prev_summary = str(data.get("summary") or "").strip()
             all_scenes.extend(ch_scenes)
+        elif research_pool and research_idx < len(research_pool):
+            # Fill failed chapters from researched web facts instead of generic filler
+            chunk = research_pool[research_idx : research_idx + scenes_per_chapter]
+            research_idx += scenes_per_chapter
+            while len(chunk) < scenes_per_chapter and research_pool:
+                chunk.append(research_pool[research_idx % len(research_pool)])
+                research_idx += 1
+            all_scenes.extend(chunk[:scenes_per_chapter])
+            prev_summary = chunk[-1][0][:160] if chunk else prev_summary
         else:
             # Cycle built-in fallback scenes so long-form still fills to ~5-30 min if LLM fails
             for i in range(scenes_per_chapter):
@@ -1106,14 +1830,23 @@ def generate_script(genre: str, topic: str | None, long_form: bool, custom_scrip
                 all_scenes.append((n, f"{v}, {topic_text}" if topic_text else v))
 
     if not title:
-        title = topic_text.title() if topic_text else f"Bollywood & Hollywood {genre.replace('_', ' ').title()}"
-    if not description:
-        description = f"{title}\n\nDaily Bollywood & Hollywood filmy news, box office collections, upcoming movies, and biographies. #bollywood #hollywood #filmynews"
+        angle_name, _ = _editorial_angle(topic_text or genre)
+        title = (
+            f"{topic_text.title()}: {angle_name}"
+            if topic_text
+            else f"Bollywood & Hollywood {genre.replace('_', ' ').title()} — {angle_name}"
+        )
+    description = _ypp_description(
+        title[:90],
+        (description or "").strip()
+        or f"Long-form Ranking Journal editorial on {topic_text or genre.replace('_', ' ')} with researched context and original analysis.",
+        "#bollywood #hollywood #filmanalysis #editorial",
+    )
 
     return {
         "title": title[:90],
         "description": description,
-        "tags": list(dict.fromkeys(cfg["tags"] + ([topic_text] if topic_text else []))),
+        "tags": list(dict.fromkeys(cfg["tags"] + ["filmanalysis", "editorial"] + ([topic_text] if topic_text else []))),
         "scenes": all_scenes,
     }
 
@@ -1144,7 +1877,7 @@ def make_fallback_image(path: str, width: int, height: int, genre: str, caption:
         )
     overlay = overlay.filter(ImageFilter.GaussianBlur(radius=45))
     img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
-    img.save(path, "JPEG", quality=92)
+    img.save(path, "JPEG", quality=96, optimize=True, subsampling=0)
 
 
 BAD_IMG_DOMAINS = (
@@ -1155,20 +1888,222 @@ BAD_IMG_DOMAINS = (
 )
 
 
-def _save_fitted_photo(content: bytes, out_path: str, width: int, height: int, min_w: int = 800, min_h: int = 450) -> bool:
+def _min_source_dims(target_w: int, target_h: int) -> tuple[int, int]:
+    """Reject soft/low-res sources relative to the output frame."""
+    return max(900, int(target_w * 0.55)), max(500, int(target_h * 0.55))
+
+
+def _upgrade_image_url(url: str) -> str:
+    """Rewrite known CDN thumb URLs to request a larger master asset."""
+    if not url:
+        return url
+    # Amazon / IMDb media: ._V1_UX200_CR..._.jpg → high-res
+    if "media-amazon.com" in url or "ia.media-imdb.com" in url:
+        upgraded = re.sub(r"\._V1_.*?(\.jpg|\.jpeg|\.webp|\.png)", r"._V1_SX1600_\1", url, flags=re.I)
+        return upgraded
+    # Wikimedia thumbnail path → original file URL
+    m = re.match(
+        r"(https://upload\.wikimedia\.org/wikipedia/[^/]+)/thumb/(.+?)/[^/]+$",
+        url,
+    )
+    if m:
+        return f"{m.group(1)}/{m.group(2)}"
+    # Generic WordPress size suffix -1200x900.jpg keep as-is; try stripping size if present
+    return url
+
+
+def _save_fitted_photo(
+    content: bytes,
+    out_path: str,
+    width: int,
+    height: int,
+    min_w: int = 900,
+    min_h: int = 500,
+    allow_upscale: bool = False,
+) -> bool:
     try:
         from io import BytesIO
         with Image.open(BytesIO(content)) as im:
-            if im.width < min_w or im.height < min_h:
-                return False
+            # Accept portrait posters/photos: require the long edge + enough pixels, not both axes.
+            long_edge = max(im.width, im.height)
+            short_edge = min(im.width, im.height)
+            if allow_upscale:
+                # Official Wikipedia fair-use posters are often ~250–400px — still correct art
+                if long_edge < 220 or short_edge < 150 or im.width * im.height < 40_000:
+                    return False
+            else:
+                need_long = max(min_w, min_h, 900)
+                need_short = max(500, min(min_w, min_h) // 2)
+                if long_edge < need_long or short_edge < need_short:
+                    return False
+                if im.width * im.height < 700_000:  # ~ reject tiny thumbs even if one side is long
+                    return False
             im = im.convert("RGB")
             # Fill 100% of the screen cleanly edge-to-edge; bias slightly toward upper-center so faces aren't cropped
-            fitted = ImageOps.fit(im, (width, height), method=Image.Resampling.LANCZOS, centering=(0.5, 0.3))
-            fitted = fitted.filter(ImageFilter.UnsharpMask(radius=1.2, percent=115, threshold=3))
-            fitted.save(out_path, "JPEG", quality=95)
+            fitted = ImageOps.fit(im, (width, height), method=Image.Resampling.LANCZOS, centering=(0.5, 0.28))
+            sharp = 160 if allow_upscale and long_edge < 900 else 130
+            fitted = fitted.filter(ImageFilter.UnsharpMask(radius=1.6 if allow_upscale else 1.4, percent=sharp, threshold=2))
+            fitted.save(out_path, "JPEG", quality=97, optimize=True, subsampling=0)
             return True
     except Exception:
         return False
+
+
+def _wikipedia_film_poster_url(title: str, year: int | None = None) -> str | None:
+    """Resolve the official poster from the film's Wikipedia page (most reliable for movie cards)."""
+    clean = re.sub(r"\s+", " ", (title or "").strip())
+    clean = re.sub(r"\s*\(\s*film\s*\)\s*$", "", clean, flags=re.I).strip()
+    if len(clean) < 2:
+        return None
+    candidates = []
+    if year:
+        candidates.extend([f"{clean} ({year} film)", f"{clean} ({year})"])
+    candidates.extend([f"{clean} (film)", clean])
+    # Also try without subtitle noise for some franchises
+    if ":" in clean:
+        candidates.append(clean.split(":")[0].strip() + (f" ({year} film)" if year else " (film)"))
+
+    for page in candidates:
+        slug = page.replace(" ", "_")
+        resp = _http_get(
+            f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(slug)}",
+            timeout=12,
+        )
+        if resp is None:
+            continue
+        try:
+            data = resp.json()
+        except Exception:
+            continue
+        if data.get("type") == "disambiguation":
+            continue
+        page_title = (data.get("title") or "").lower()
+        # Avoid unrelated pages (e.g. generic franchise landing / other films)
+        core = re.sub(r"[^a-z0-9]", "", clean.lower())[:12]
+        if core and core not in re.sub(r"[^a-z0-9]", "", page_title):
+            continue
+        for key in ("originalimage", "thumbnail"):
+            src = ((data.get(key) or {}).get("source") or "").strip()
+            if src and not src.lower().endswith((".svg", ".gif")):
+                return src
+    return None
+
+
+def _url_matches_subject(url: str, subject: str) -> bool:
+    """Loose check that an image URL relates to the requested film/person/franchise."""
+    if not subject or not url:
+        return False
+    low = urllib.parse.unquote(url).lower()
+    tokens = [
+        t for t in re.findall(r"[a-z0-9]+", subject.lower())
+        if len(t) > 2 and t not in {"the", "and", "film", "movie", "official", "poster"}
+    ]
+    if not tokens:
+        return False
+    # Require majority of meaningful tokens (handles Spider-Man / Spiderman)
+    hits = 0
+    for t in tokens[:4]:
+        variants = {t, t.replace("spider", "spiderman")} if "spider" in t else {t}
+        if t == "man" and "spider" in tokens:
+            continue
+        if any(v in low for v in variants):
+            hits += 1
+    need = 1 if len(tokens) <= 2 else max(2, len(tokens[:4]) // 2)
+    # Special-case Spider-Man
+    if "spider" in tokens and ("spider" in low or "spiderman" in low):
+        return True
+    return hits >= need
+
+
+def _parse_film_from_visual(prompt: str) -> tuple[str | None, int | None]:
+    """Parse 'Movie (2012) film' / 'Movie film' visual prompts into title + year."""
+    text = re.sub(r"\s+", " ", (prompt or "").strip())
+    if not text:
+        return None, None
+    m = re.match(r"^(.+?)\s*\((\d{4})\)\s*(?:film|movie|poster)?\s*$", text, flags=re.I)
+    if m:
+        return m.group(1).strip(" :-"), int(m.group(2))
+    m = re.match(r"^(.+?)\s+(?:film|movie)\s*$", text, flags=re.I)
+    if m:
+        title = m.group(1).strip(" :-")
+        if len(title) >= 2:
+            return title, None
+    return None, None
+
+
+def _search_duckduckgo_images(query: str, used_urls: set) -> list[str]:
+    """DuckDuckGo image results (no API key)."""
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        }
+        # First hit the HTML page to get vqd, then i.js
+        landing = requests.get(
+            "https://duckduckgo.com/",
+            params={"q": query},
+            headers=headers,
+            timeout=12,
+        )
+        vqd = None
+        if landing.status_code == 200:
+            m = re.search(r"vqd=([\"']?)([^\"'&]+)\1", landing.text)
+            if m:
+                vqd = m.group(2)
+        params = {"q": query, "o": "json", "p": "1", "f": ",,,,,", "l": "us-en"}
+        if vqd:
+            params["vqd"] = vqd
+        resp = requests.get(
+            "https://duckduckgo.com/i.js",
+            params=params,
+            headers={**headers, "Referer": "https://duckduckgo.com/"},
+            timeout=12,
+        )
+        if resp.status_code != 200:
+            return []
+        try:
+            data = resp.json()
+        except Exception:
+            return []
+        urls = []
+        for item in data.get("results") or []:
+            u = (item.get("image") or item.get("url") or "").strip()
+            if not u or u in used_urls:
+                continue
+            low = u.lower()
+            if any(b in low for b in BAD_IMG_DOMAINS):
+                continue
+            if low.endswith((".svg", ".gif")):
+                continue
+            urls.append(u)
+        return urls[:12]
+    except Exception:
+        return []
+
+
+def _search_openverse_images(query: str, used_urls: set) -> list[str]:
+    """Openverse (Creative Commons) image search — free, no key."""
+    try:
+        resp = _http_get(
+            "https://api.openverse.org/v1/images/",
+            {"q": query, "page_size": 12, "format": "json"},
+            timeout=12,
+        )
+        if resp is None:
+            return []
+        data = resp.json()
+        urls = []
+        for item in data.get("results") or []:
+            u = (item.get("url") or "").strip()
+            if not u or u in used_urls:
+                continue
+            w = int(item.get("width") or 0)
+            h = int(item.get("height") or 0)
+            if w and h and (w < 600 or h < 400):
+                continue
+            urls.append(u)
+        return urls
+    except Exception:
+        return []
 
 
 def _search_wikipedia_images(query: str, used_urls: set) -> list[str]:
@@ -1181,24 +2116,33 @@ def _search_wikipedia_images(query: str, used_urls: set) -> list[str]:
                 "action": "query",
                 "generator": "search",
                 "gsrsearch": query,
-                "gsrlimit": 3,
+                "gsrlimit": 5,
                 "prop": "pageimages",
                 "piprop": "original|thumbnail",
-                "pithumbsize": 1600,
+                "pithumbsize": 2560,
                 "pilicense": "any",
                 "format": "json",
             },
             headers=headers,
-            timeout=10,
+            timeout=12,
         )
         if resp.status_code != 200:
             return []
         pages = resp.json().get("query", {}).get("pages", {})
         urls = []
         for p in sorted(pages.values(), key=lambda x: x.get("index", 99)):
-            u = (p.get("original") or {}).get("source") or (p.get("thumbnail") or {}).get("source")
-            if u and u not in used_urls and not u.lower().endswith((".svg", ".gif")):
-                urls.append(u)
+            original = p.get("original") or {}
+            thumb = p.get("thumbnail") or {}
+            # Prefer full-resolution original when available
+            candidates = []
+            if original.get("source"):
+                candidates.append(original["source"])
+            if thumb.get("source"):
+                candidates.append(thumb["source"])
+            for u in candidates:
+                if u and u not in used_urls and not u.lower().endswith((".svg", ".gif")):
+                    urls.append(u)
+                    break
         return urls
     except Exception:
         return []
@@ -1210,32 +2154,60 @@ def _search_bing_images(query: str, used_urls: set) -> list[str]:
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
             "Accept-Language": "en-US,en;q=0.9",
         }
-        resp = requests.get(
-            "https://www.bing.com/images/search",
-            params={
-                "q": query,
-                "form": "HDRSC2",
-                "first": 1,
-                "qft": "+filterui:photo-photo+filterui:imagesize-large",
-            },
-            headers=headers,
-            timeout=12,
+        # Prefer wallpaper / extra-large real photos first, then large
+        size_filters = (
+            "+filterui:photo-photo+filterui:imagesize-wallpaper",
+            "+filterui:photo-photo+filterui:imagesize-large",
         )
-        if resp.status_code != 200:
-            return []
-        urls = re.findall(r'murl&quot;:&quot;(https?://[^&]+?)&quot;', resp.text)
         clean = []
-        for u in urls:
-            low = u.lower()
-            if u in used_urls:
+        seen = set(used_urls)
+        for qft in size_filters:
+            resp = requests.get(
+                "https://www.bing.com/images/search",
+                params={
+                    "q": query,
+                    "form": "HDRSC2",
+                    "first": 1,
+                    "qft": qft,
+                },
+                headers=headers,
+                timeout=12,
+            )
+            if resp.status_code != 200:
                 continue
-            if any(b in low for b in BAD_IMG_DOMAINS):
-                continue
-            if low.endswith((".svg", ".gif", ".ico", ".png")):
-                continue
-            if not any(ext in low for ext in (".jpg", ".jpeg", ".webp")):
-                continue
-            clean.append(u)
+            urls = re.findall(r'murl&quot;:&quot;(https?://[^&]+?)&quot;', resp.text)
+            # Also capture width/height metadata when present to rank larger assets first
+            dims = {
+                urllib.parse.unquote(u): (int(w), int(h))
+                for u, w, h in re.findall(
+                    r'murl&quot;:&quot;(https?://[^&]+?)&quot;.*?w&quot;:(\d+).*?h&quot;:(\d+)',
+                    resp.text,
+                )
+            }
+            ranked = sorted(
+                urls,
+                key=lambda u: -(dims.get(u, (0, 0))[0] * dims.get(u, (0, 0))[1]),
+            )
+            for u in ranked:
+                low = u.lower()
+                if u in seen:
+                    continue
+                if any(b in low for b in BAD_IMG_DOMAINS):
+                    continue
+                if low.endswith((".svg", ".gif", ".ico")):
+                    continue
+                if not any(ext in low for ext in (".jpg", ".jpeg", ".webp", ".png")):
+                    continue
+                # Skip obviously tiny CDN thumbs in the URL
+                if re.search(r"[_\-/](thumb|tiny|small|100x|150x|200x|240x|320x)[_\-/.]?", low):
+                    continue
+                w_h = dims.get(u)
+                if w_h and (w_h[0] < 1000 or w_h[1] < 560):
+                    continue
+                seen.add(u)
+                clean.append(u)
+            if len(clean) >= 10:
+                break
         return clean
     except Exception:
         return []
@@ -1251,9 +2223,10 @@ def _search_wikimedia_images(query: str, used_urls: set) -> list[str]:
                 "generator": "search",
                 "gsrsearch": query,
                 "gsrnamespace": 6,
-                "gsrlimit": 8,
+                "gsrlimit": 12,
                 "prop": "imageinfo",
                 "iiprop": "url|size|mime",
+                "iiurlwidth": 1920,
                 "format": "json",
             },
             headers=headers,
@@ -1262,17 +2235,20 @@ def _search_wikimedia_images(query: str, used_urls: set) -> list[str]:
         if resp.status_code != 200:
             return []
         pages = resp.json().get("query", {}).get("pages", {})
-        urls = []
+        ranked = []
         for p in pages.values():
             info = (p.get("imageinfo") or [None])[0]
             if not info:
                 continue
             u = info.get("url", "")
             mime = info.get("mime", "")
+            w = int(info.get("width") or 0)
+            h = int(info.get("height") or 0)
             if u and u not in used_urls and mime in ("image/jpeg", "image/png", "image/webp"):
-                if info.get("width", 0) >= 900 and info.get("height", 0) >= 500:
-                    urls.append(u)
-        return urls
+                if w >= 1280 and h >= 720:
+                    ranked.append((w * h, u))
+        ranked.sort(reverse=True)
+        return [u for _, u in ranked]
     except Exception:
         return []
 
@@ -1330,7 +2306,20 @@ def _extract_clean_topic(topic: str) -> str:
     return stripped if len(stripped) >= 3 else raw_topic
 
 
-def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path: str, idx: int, api_key: str | None = None, topic: str = "", used_urls: set | None = None, caption: str = ""):
+def fetch_scene_image(
+    prompt: str,
+    genre: str,
+    width: int,
+    height: int,
+    out_path: str,
+    idx: int,
+    api_key: str | None = None,
+    topic: str = "",
+    used_urls: set | None = None,
+    caption: str = "",
+    film_title: str | None = None,
+    film_year: int | None = None,
+):
     if used_urls is None:
         used_urls = set()
 
@@ -1344,15 +2333,24 @@ def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path
     }.get(genre, genre)
 
     topic_suffix = {
-        "box_office": "movie poster still",
-        "upcoming_movies": "movie poster still",
-        "top_10_movies": "movie scene poster",
+        "box_office": "official movie poster",
+        "upcoming_movies": "official movie poster",
+        "top_10_movies": "official movie poster",
         "actor_biography": "actor photo",
         "filmy_news": "movie actor photo",
         "song": "photo",
     }.get(genre, "photo")
 
-    clean_topic = _extract_clean_topic(topic)
+    # Prefer franchise-aware subject (Spider-Man etc.) over noisy topic cleanup
+    franchise = _normalize_franchise_name(f"{topic} {prompt} {caption}")
+    clean_topic = franchise or _extract_clean_topic(topic)
+    # Infer film from visual prompt when caller didn't pass film_title (most scenes)
+    if not film_title:
+        parsed_title, parsed_year = _parse_film_from_visual(prompt)
+        if parsed_title:
+            film_title, film_year = parsed_title, parsed_year or film_year
+    if film_title:
+        clean_topic = film_title
 
     # 1. Subject from LLM visual field + topic + proper nouns & keywords from narration
     clean_visual = re.sub(r"[^a-zA-Z0-9\s\-':]", " ", prompt).strip()
@@ -1400,6 +2398,7 @@ def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path
             if clean_topic.lower() not in cq.lower():
                 bing_queries.append(f"{clean_topic} {cq}")
         bing_queries.append(f"{clean_topic} {topic_suffix}")
+        bing_queries.append(f"{clean_topic} photo")
         bing_queries.append(clean_topic)
     else:
         if v_short:
@@ -1413,68 +2412,168 @@ def fetch_scene_image(prompt: str, genre: str, width: int, height: int, out_path
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     }
     wiki_headers = {"User-Agent": "FilmyNewsVideoBot/1.0 (https://rabigorkhali.com.np)"}
+    min_w, min_h = _min_source_dims(width, height)
+    subject_for_match = film_title or clean_topic or prompt
 
-    # 1. Wikipedia pageimages FIRST: exact official movie posters & actor portraits anchored to topic + narration
-    for q in wiki_queries[:5]:
-        for u in _search_wikipedia_images(q, used_urls)[:2]:
+    def _try_download(
+        url: str,
+        headers: dict,
+        floor_w: int,
+        floor_h: int,
+        timeout: int = 18,
+        allow_upscale: bool = False,
+        prefer_subject: bool = False,
+    ) -> bool:
+        # Only hard-reject clearly off-topic Wikipedia/Commons filenames — never CDN hash URLs
+        host = (urllib.parse.urlparse(url).netloc or "").lower()
+        is_named_host = any(h in host for h in ("wikimedia.org", "wikipedia.org"))
+        if prefer_subject and subject_for_match and is_named_host:
+            if not _url_matches_subject(url, subject_for_match):
+                return False
+        candidates = [url]
+        upgraded = _upgrade_image_url(url)
+        if upgraded != url:
+            candidates.insert(0, upgraded)
+        for candidate in candidates:
             try:
-                r = requests.get(u, headers=wiki_headers, timeout=10)
-                if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                    if _save_fitted_photo(r.content, out_path, width, height, min_w=200, min_h=200):
-                        used_urls.add(u)
-                        return
-            except Exception:
-                continue
-
-    # 2. Bing Images anchored to topic + narration (real modern movie stills, posters, actor photos)
-    for q in bing_queries[:4]:
-        for u in _search_bing_images(q, used_urls)[:6]:
-            try:
-                r = requests.get(u, headers=dl_headers, timeout=10)
-                if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                    if _save_fitted_photo(r.content, out_path, width, height):
-                        used_urls.add(u)
-                        return
-            except Exception:
-                continue
-
-    # 3. Wikimedia Commons HD photos anchored to topic + narration
-    for q in (wiki_queries[:2] + bing_queries[:2]):
-        for u in _search_wikimedia_images(q, used_urls)[:5]:
-            try:
-                r = requests.get(u, headers=wiki_headers, timeout=10)
-                if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                    if _save_fitted_photo(r.content, out_path, width, height, min_w=700, min_h=400):
-                        used_urls.add(u)
-                        return
-            except Exception:
-                continue
-
-    # 4. If all unused topic images were already used in earlier scenes, reuse a verified topic image instead of unrelated stock
-    if clean_topic:
-        for q in (f"{clean_topic} film", clean_topic):
-            for u in _search_wikipedia_images(q, set())[:2]:
-                try:
-                    r = requests.get(u, headers=wiki_headers, timeout=10)
-                    if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                        if _save_fitted_photo(r.content, out_path, width, height, min_w=200, min_h=200):
-                            return
-                except Exception:
+                r = requests.get(candidate, headers=headers, timeout=timeout)
+                ctype = (r.headers.get("content-type") or "").lower()
+                if r.status_code != 200:
                     continue
+                if not (ctype.startswith("image") or candidate.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))):
+                    continue
+                if not allow_upscale and len(r.content) < 25_000:
+                    continue
+                if len(r.content) < 6_000:
+                    continue
+                if _save_fitted_photo(
+                    r.content,
+                    out_path,
+                    width,
+                    height,
+                    min_w=floor_w,
+                    min_h=floor_h,
+                    allow_upscale=allow_upscale,
+                ):
+                    return True
+            except Exception:
+                continue
+        return False
 
-    # 5. Optional Pollinations AI if API key is configured
+    def _commit(url: str, source: str) -> None:
+        used_urls.add(url)
+        print(f"  [image] {source}: {(film_title or clean_topic or prompt)[:60]}", flush=True)
+
+    # 0. Exact film Wikipedia poster — most accurate match for movie scenes
+    if film_title:
+        poster = _wikipedia_film_poster_url(film_title, film_year)
+        if poster and poster not in used_urls:
+            if _try_download(poster, wiki_headers, 200, 200, allow_upscale=True):
+                _commit(poster, "wikipedia poster")
+                return
+        year_bit = f" {film_year}" if film_year else ""
+        for q in (
+            f"{film_title}{year_bit} official theatrical poster",
+            f"{film_title}{year_bit} movie poster",
+            f"{film_title} film poster",
+        ):
+            for u in _search_bing_images(q, used_urls)[:10]:
+                if _try_download(u, dl_headers, 400, 400, allow_upscale=True) or _try_download(
+                    u, dl_headers, min_w, min_h
+                ):
+                    _commit(u, "bing poster")
+                    return
+
+    # 1. Wikipedia pageimages (allow upscale — fair-use posters are often small but REAL)
+    for q in wiki_queries[:6]:
+        for u in _search_wikipedia_images(q, used_urls)[:4]:
+            if _try_download(u, wiki_headers, 200, 200, allow_upscale=True, prefer_subject=True) or _try_download(
+                u, wiki_headers, 200, 200, allow_upscale=True
+            ):
+                _commit(u, f"wikipedia:{q[:40]}")
+                return
+
+    # 2. Bing Images — do NOT require subject tokens in URL (Amazon/IMDb CDNs use hashes)
+    posterish = bool(film_title) or bool(re.search(r"\b(film|movie|poster)\b", f"{prompt} {caption}", flags=re.I))
+    for q in bing_queries[:5]:
+        q_use = f"{q} official poster" if posterish and "poster" not in q.lower() else q
+        for u in _search_bing_images(q_use, used_urls)[:10]:
+            if _try_download(u, dl_headers, 500, 400, allow_upscale=True) or _try_download(u, dl_headers, min_w, min_h):
+                _commit(u, f"bing:{q_use[:40]}")
+                return
+
+    # 3. DuckDuckGo images
+    for q in (bing_queries[:3] or wiki_queries[:2]):
+        for u in _search_duckduckgo_images(q, used_urls)[:8]:
+            if _try_download(u, dl_headers, 400, 300, allow_upscale=True):
+                _commit(u, f"ddg:{q[:40]}")
+                return
+
+    # 4. Wikimedia Commons HD
+    for q in (wiki_queries[:2] + bing_queries[:2]):
+        for u in _search_wikimedia_images(q, used_urls)[:6]:
+            if _try_download(u, wiki_headers, 700, 400, allow_upscale=True):
+                _commit(u, f"commons:{q[:40]}")
+                return
+
+    # 5. Openverse CC images
+    for q in (bing_queries[:2] or wiki_queries[:2]):
+        for u in _search_openverse_images(q, used_urls)[:8]:
+            if _try_download(u, dl_headers, 400, 300, allow_upscale=True):
+                _commit(u, f"openverse:{q[:40]}")
+                return
+
+    # 6. Topic / person Wikipedia page image
+    if clean_topic:
+        for page in (f"{clean_topic} (film)", clean_topic, f"{clean_topic} (actor)"):
+            poster = _wikipedia_film_poster_url(page.replace(" (actor)", ""), None)
+            if page.endswith("(actor)"):
+                # person summary image
+                resp = _http_get(
+                    f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(clean_topic.replace(' ', '_'))}"
+                )
+                if resp is not None:
+                    try:
+                        data = resp.json()
+                        poster = ((data.get("originalimage") or data.get("thumbnail") or {}).get("source"))
+                    except Exception:
+                        poster = None
+            if poster and _try_download(poster, wiki_headers, 200, 200, allow_upscale=True):
+                _commit(poster, "wikipedia topic")
+                return
+        for q in (f"{clean_topic} film", f"{clean_topic} movie poster", clean_topic):
+            for u in _search_wikipedia_images(q, set())[:4]:
+                if _try_download(u, wiki_headers, 200, 200, allow_upscale=True):
+                    _commit(u, "wikipedia reuse")
+                    return
+
+    # 7. Optional Pollinations AI if API key is configured
     if api_key:
         cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
         ai_prompt = f"{clean_topic}, {prompt}" if clean_topic and clean_topic.lower() not in prompt.lower() else prompt
-        encoded = urllib.parse.quote(f"{ai_prompt}, {cfg['style']}")
-        url = f"https://gen.pollinations.ai/image/{encoded}?width={width}&height={height}&seed={random.randint(1000,999999)}&nologo=true"
+        if film_title:
+            ai_prompt = f"{film_title} official movie poster, cinematic key art"
+        encoded = urllib.parse.quote(
+            f"{ai_prompt}, {cfg['style']}, ultra detailed, sharp focus, high resolution photography"
+        )
+        ai_w = max(width, 1280)
+        ai_h = max(height, 720)
+        url = (
+            f"https://gen.pollinations.ai/image/{encoded}"
+            f"?width={ai_w}&height={ai_h}&seed={random.randint(1000,999999)}&nologo=true&enhance=true"
+        )
         try:
-            r = requests.get(url, headers={"Authorization": f"Bearer {api_key}"}, timeout=60)
-            if r.status_code == 200 and _save_fitted_photo(r.content, out_path, width, height):
+            r = requests.get(url, headers={"Authorization": f"Bearer {api_key}"}, timeout=90)
+            if r.status_code == 200 and _save_fitted_photo(
+                r.content, out_path, width, height, min_w=max(640, width // 2), min_h=max(360, height // 2),
+                allow_upscale=True,
+            ):
+                print(f"  [image] pollinations: {(film_title or clean_topic or prompt)[:60]}", flush=True)
                 return
         except Exception:
             pass
 
+    print(f"  [image] GRADIENT FALLBACK (no real photo found): {(film_title or clean_topic or prompt)[:80]}", flush=True)
     make_fallback_image(out_path, width, height, genre, prompt, idx)
 
 
@@ -1596,14 +2695,18 @@ def make_thumbnail_image(base_img_path: str, out_path: str, title_text: str, wid
             draw.text((x, y), line, font=font, fill=(255, 255, 255, 255))
             y += line_h
 
-        img.convert("RGB").save(out_path, "JPEG", quality=94)
+        img.convert("RGB").save(out_path, "JPEG", quality=97, optimize=True, subsampling=0)
 
 
 def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_output: str, api_key: str | None = None, custom_script: str | None = None):
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     cfg = GENRE_CONFIG.get(genre, GENRE_CONFIG["box_office"])
     long_form = fmt != "shorts"
-    width, height = (1280, 720) if long_form else (720, 1280)
+    # Full HD output; oversample stills so Ken Burns zoom stays sharp
+    width, height = (1920, 1080) if long_form else (1080, 1920)
+    img_w, img_h = int(width * 1.25), int(height * 1.25)
+    encode_v = ["-c:v", "libx264", "-crf", "17", "-preset", "fast", "-pix_fmt", "yuv420p"]
+    encode_a = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 
     is_song = genre == "song"
     script = generate_song_script(topic, custom_script) if is_song else generate_script(genre, topic, long_form, custom_script)
@@ -1620,8 +2723,8 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
         thumb_img = os.path.join(tmp, "thumb.jpg")
         thumb_mp3 = os.path.join(tmp, "thumb.mp3")
         thumb_seg = os.path.join(tmp, "seg_thumb.mp4")
-        fetch_scene_image(thumb_text, genre, width, height, thumb_bg, 999, api_key, topic or "", used_urls)
-        make_thumbnail_image(thumb_bg, thumb_img, thumb_text, width, height, genre)
+        fetch_scene_image(thumb_text, genre, img_w, img_h, thumb_bg, 999, api_key, topic or "", used_urls)
+        make_thumbnail_image(thumb_bg, thumb_img, thumb_text, img_w, img_h, genre)
         asyncio.run(synth_audio(thumb_text, cfg["voice"], cfg["rate"], cfg["pitch"], thumb_mp3))
         thumb_audio_dur = get_audio_duration(ffmpeg_exe, thumb_mp3)
         # Fit voiceover cleanly within 3.0s (speed up slightly if longer, pad with silence if shorter)
@@ -1638,17 +2741,11 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
                 "-i", thumb_img,
                 "-i", thumb_mp3,
                 "-t", "3.00",
-                "-vf", f"scale={width}:{height}",
+                "-vf", f"scale={width}:{height}:flags=lanczos",
                 "-af", af,
-                "-r", "24",
-                "-c:v", "libx264",
-                "-crf", "20",
-                "-preset", "veryfast",
-                "-pix_fmt", "yuv420p",
-                "-c:a", "aac",
-                "-b:a", "128k",
-                "-ar", "44100",
-                "-ac", "2",
+                "-r", "30",
+                *encode_v,
+                *encode_a,
                 thumb_seg,
             ],
             check=True,
@@ -1665,23 +2762,25 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
             seg_path = os.path.join(tmp, f"seg_{idx}.mp4")
             card = movie_cards[idx] if idx < len(movie_cards) else None
 
-            # For movie-list cards, search by exact film title so each scene shows that movie's poster
-            image_topic = f"{visual_prompt}" if card else (topic or "")
+            # For movie-list cards, fetch that film's official poster by exact title + year
+            image_topic = (card.get("title") if card else None) or (topic or "")
             fetch_scene_image(
                 visual_prompt,
                 genre,
-                width,
-                height,
+                img_w,
+                img_h,
                 img_path,
                 idx,
                 api_key,
                 image_topic,
                 used_urls,
-                caption=narration if not card else f"{visual_prompt} movie poster",
+                caption=narration if not card else f"{card.get('title')} {card.get('year') or ''} official movie poster",
+                film_title=(str(card.get("title") or "").strip() or None) if card else None,
+                film_year=card.get("year") if card else None,
             )
             if card:
                 card_path = os.path.join(tmp, f"scene_{idx}_card.jpg")
-                make_movie_stat_card(img_path, card_path, card, width, height, genre)
+                make_movie_stat_card(img_path, card_path, card, img_w, img_h, genre)
                 img_path = card_path
 
             s_rate, s_pitch = script["voice_styles"][idx] if script.get("voice_styles") else (cfg["rate"], cfg["pitch"])
@@ -1690,20 +2789,21 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
             total += dur
             print(f"scene {idx + 1}/{len(script['scenes'])} {dur:.1f}s (total {total:.1f}s)", file=sys.stderr, flush=True)
 
-            fps = 24
+            fps = 30
             frames = int(dur * fps)
+            # Mild zoom on oversampled stills; output Full HD
             if idx % 2 == 0:
-                zp = f"zoompan=z='min(zoom+0.0005,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
+                zp = f"zoompan=z='min(zoom+0.0004,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
             else:
-                zp = f"zoompan=z='if(lte(on,1),1.12,max(1.0,zoom-0.0005))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
+                zp = f"zoompan=z='if(lte(on,1),1.10,max(1.0,zoom-0.0004))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
 
             if card:
                 # Stats already burned onto the poster — skip captions so the card stays clean
-                vf = f"scale={width}:{height},{zp}"
+                vf = f"scale={img_w}:{img_h}:flags=lanczos,{zp}"
             else:
                 write_scene_ass(ass_path, narration, dur, width, height)
                 ass_escaped = ass_path.replace("\\", "/").replace(":", "\\:")
-                vf = f"scale={width}:{height},{zp},ass='{ass_escaped}'"
+                vf = f"scale={img_w}:{img_h}:flags=lanczos,{zp},ass='{ass_escaped}'"
 
             cmd = [
                 ffmpeg_exe,
@@ -1713,14 +2813,8 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
                 "-i", mp3_path,
                 "-vf", vf,
                 "-t", f"{dur:.2f}",
-                "-c:v", "libx264",
-                "-crf", "20",
-                "-preset", "veryfast",
-                "-pix_fmt", "yuv420p",
-                "-c:a", "aac",
-                "-b:a", "128k",
-                "-ar", "44100",
-                "-ac", "2",
+                *encode_v,
+                *encode_a,
                 "-shortest",
                 seg_path,
             ]
@@ -1732,7 +2826,7 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
         outro_img = os.path.join(tmp, "outro.jpg")
         outro_mp3 = os.path.join(tmp, "outro.mp3")
         outro_seg = os.path.join(tmp, "seg_outro.mp4")
-        make_thumbnail_image(thumb_bg, outro_img, outro_text, width, height, genre)
+        make_thumbnail_image(thumb_bg, outro_img, outro_text, img_w, img_h, genre)
         asyncio.run(synth_audio("Subscribe for more!", cfg["voice"], cfg["rate"], cfg["pitch"], outro_mp3))
         outro_dur = max(3.0, get_audio_duration(ffmpeg_exe, outro_mp3) + 0.4)
         subprocess.run(
@@ -1743,17 +2837,11 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
                 "-i", outro_img,
                 "-i", outro_mp3,
                 "-t", f"{outro_dur:.2f}",
-                "-vf", f"scale={width}:{height}",
+                "-vf", f"scale={width}:{height}:flags=lanczos",
                 "-af", f"apad=whole_dur={outro_dur:.2f}",
-                "-r", "24",
-                "-c:v", "libx264",
-                "-crf", "20",
-                "-preset", "veryfast",
-                "-pix_fmt", "yuv420p",
-                "-c:a", "aac",
-                "-b:a", "128k",
-                "-ar", "44100",
-                "-ac", "2",
+                "-r", "30",
+                *encode_v,
+                *encode_a,
                 outro_seg,
             ],
             check=True,
@@ -1789,14 +2877,52 @@ def build_video(genre: str, topic: str | None, fmt: str, output_mp4: str, meta_o
         else:
             shutil.copyfile(joined_mp4, output_mp4)
 
+    # SEO pass: searchable titles/tags + dedicated YouTube thumbnail still
+    seo_title = _seo_youtube_title(topic or "", script.get("title") or "", genre)
+    seo_tags = _seo_tags(topic or seo_title, genre, script.get("tags") or [])
+    if not long_form and "Shorts" not in seo_tags:
+        seo_tags = (seo_tags + ["Shorts", "YTShorts"])[:15]
+    seo_description = _ypp_description(
+        seo_title,
+        script.get("description") or "",
+        tags_line=" ".join(f"#{re.sub(r'[^A-Za-z0-9]', '', t)}" for t in seo_tags[:8] if t),
+        topic=topic or "",
+        is_short=not long_form,
+    )
+
+    thumb_out = os.path.splitext(output_mp4)[0] + "_thumb.jpg"
+    try:
+        # Prefer the already-built title card if present in last temp — rebuild a 1280x720 YT thumb
+        yt_w, yt_h = 1280, 720
+        with tempfile.TemporaryDirectory() as tdir:
+            bg = os.path.join(tdir, "yt_bg.jpg")
+            fetch_scene_image(
+                seo_title,
+                genre,
+                yt_w,
+                yt_h,
+                bg,
+                998,
+                api_key,
+                topic or seo_title,
+                set(),
+                caption=seo_title,
+            )
+            make_thumbnail_image(bg, thumb_out, seo_title, yt_w, yt_h, genre)
+        print(f"  [thumb] saved {thumb_out}", flush=True)
+    except Exception as e:
+        thumb_out = ""
+        print(f"  [thumb] failed: {e}", flush=True)
+
     print(f"DONE total_duration={total / 60:.1f}min scenes={len(script['scenes'])}", file=sys.stderr, flush=True)
 
     with open(meta_output, "w") as f:
         json.dump(
             {
-                "title": script["title"],
-                "description": script["description"],
-                "tags": script["tags"],
+                "title": seo_title,
+                "description": seo_description,
+                "tags": seo_tags,
+                "thumbnail": thumb_out if thumb_out and os.path.exists(thumb_out) else None,
             },
             f,
             indent=2,
